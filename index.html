@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voz – Download</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #1e1f22; color: #ddd; }
+  main { max-width: 560px; margin: 0 auto; padding: 48px 16px; text-align: center; }
+  h1 { margin: 0 0 4px; font-size: 40px; color: #fff; }
+  .btn { display: inline-block; margin: 28px 0 8px; padding: 16px 32px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 20px; font-weight: 600; text-decoration: none; }
+  .btn:hover { background: #2563eb; }
+  .small { color: #999; font-size: 14px; }
+  .box { margin-top: 36px; padding: 16px; border-radius: 8px; background: #2b2d31; text-align: left; font-size: 14px; }
+  .box b { color: #fff; }
+  a { color: #7aa7ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Voz</h1>
+  <div>Light voice chat for the team.</div>
+  <a class="btn" id="win" href="https://github.com/gubusre/voz-downloads/releases/latest">Download for Windows</a>
+  <div class="small" id="ver">Windows 10 / 11 · 64-bit</div>
+  <div class="small">Already installed? The app updates itself.</div>
+  <div class="box">
+    <b>Windows shows a warning?</b> The app is not signed (signing costs money), so Windows may be careful with it.<br>
+    • <b>"Windows protected your PC"</b>: click <i>More info</i> → <i>Run anyway</i>.<br>
+    • <b>Defender says "Bearfoos"</b>: it is a false alarm. Download it again from this page.
+  </div>
+  <p class="small"><a href="https://github.com/gubusre/voz-downloads/releases/latest">macOS, Linux and older versions</a></p>
+  <p class="small">© 2026 Guillem Busquets. All rights reserved.</p>
+</main>
+<script>
+  // El botón apunta al instalador de la última versión (si GitHub no responde, a la página de Releases).
+  fetch('https://api.github.com/repos/gubusre/voz-downloads/releases/latest').then((r) => r.json())
+    .then((r) => {
+      const exe = r.assets.find((a) => a.name.endsWith('-setup.exe'));
+      if (exe) document.getElementById('win').href = exe.browser_download_url;
+      document.getElementById('ver').textContent = `Version ${r.tag_name.slice(1)} · Windows 10 / 11 · 64-bit · ${Math.round(exe.size / 1e6)} MB`;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
