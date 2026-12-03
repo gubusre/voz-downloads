@@ -26,5 +26,6 @@ jobs:
                 gh release create "$t" -R "$GITHUB_REPOSITORY" --target main --title "Voz $t" --notes "$(gh release view "$t" -R gubusre/Voz --json body -q .body)"
               fi
             fi
+            [ -f a/latest.json ] && sed -i "s#gubusre/Voz/releases#gubusre/voz-downloads/releases#g" a/latest.json
             gh release upload "$t" -R "$GITHUB_REPOSITORY" a/* --clobber
           done
