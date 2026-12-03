@@ -1,0 +1,78 @@
+# Prueba de verdad del push-to-talk y los atajos en Windows: compila la app, pone el Bloc de notas
+# delante (como si fuera Tibia), pulsa teclas y botones del ratón como un usuario y mira que la app los recibe.
+# Se lanza a mano aquí (Run workflow, con la rama de gubusre/Voz).
+# Resultado: en el resumen de la ejecución (Actions → probar-atajos).
+name: probar-atajos
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Branch or commit of gubusre/Voz', default: main }
+  repository_dispatch:
+    types: [probar-atajos]
+jobs:
+  probar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: client/src-tauri }
+      - run: npm ci && npm install --no-save playwright-core@1.49.1
+        working-directory: client
+      - name: Compilar
+        working-directory: client
+        shell: pwsh
+        run: |
+          # El puerto 9222 solo en esta prueba: así se puede mirar dentro de la app desde fuera.
+          $w = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
+          $w | Add-Member -Force additionalBrowserArgs '--remote-debugging-port=9222'
+          @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
+          npx tauri build --no-bundle --config cfg.json
+          if ($LASTEXITCODE) { throw 'No compila' }
+      - name: Pulsar teclas con otro programa delante
+        working-directory: client
+        shell: pwsh
+        run: |
+          Add-Type @'
+          using System; using System.Runtime.InteropServices; using System.Text;
+          public static class In {
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            public static void Key(byte vk, bool down) { keybd_event(vk, 0, (vk == 0xA3 ? 1u : 0u) | (down ? 0u : 2u), UIntPtr.Zero); }
+            public static void Side(bool down) { mouse_event(down ? 0x80u : 0x100u, 0, 0, 1, UIntPtr.Zero); } // botón lateral 1
+            public static string Front() { var s = new StringBuilder(256); GetWindowText(GetForegroundWindow(), s, 256); return s.ToString(); }
+          }
+          '@
+          $app = Start-Process src-tauri\target\release\voz.exe -PassThru
+          Start-Sleep 15
+          # La app escucha los avisos de Rust y pone sus atajos: PTT = Ctrl derecho, silenciar = F8, ensordecer = botón lateral
+          "const { chromium } = require('playwright-core');
+           (async () => { const b = await chromium.connectOverCDP('http://127.0.0.1:9222'); const p = b.contexts()[0].pages()[0];
+             if (process.argv[2] === 'setup') await p.evaluate(async () => { window.got = [];
+               for (const ev of ['ptt', 'hotkey']) await window.__TAURI__.event.listen(ev, (e) => window.got.push(ev + ':' + e.payload));
+               await window.__TAURI__.core.invoke('set_keys', { keys: { ptt: 'ControlRight', mute: 'F8', deaf: 'MouseUnknown(1)' } }); });
+             else console.log(JSON.stringify(await p.evaluate(() => window.got)));
+             process.exit(0); })();" | Set-Content cdp.cjs
+          node cdp.cjs setup
+          $np = Start-Process notepad -PassThru
+          Start-Sleep 3
+          $front = [In]::Front()
+          [In]::Key(0xA3, $true); Start-Sleep -m 100; [In]::Key(0xA3, $true); Start-Sleep -m 300; [In]::Key(0xA3, $false)  # PTT (con auto-repetición)
+          Start-Sleep -m 300; [In]::Key(0x77, $true); [In]::Key(0x77, $false)  # F8
+          Start-Sleep -m 300; [In]::Key(0x41, $true); [In]::Key(0x41, $false)  # A: no es atajo
+          Start-Sleep -m 300; [In]::Side($true); [In]::Side($false)            # botón lateral
+          Start-Sleep 2
+          $got = node cdp.cjs | ConvertFrom-Json
+          $want = @('ptt:true', 'ptt:false', 'hotkey:mute', 'hotkey:deaf')
+          "Delante: **$front**`n`nRecibido: $($got -join ', ')`n`nEsperado: $($want -join ', ')" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          Stop-Process -Id $app.Id, $np.Id -Force
+          if (($got -join ',') -ne ($want -join ',')) { throw 'La app no recibe bien las teclas' }
+          if ($front -notmatch 'Notepad|Bloc|Untitled') { throw "Delante no estaba el Bloc de notas sino '$front'" }

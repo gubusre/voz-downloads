@@ -1,0 +1,68 @@
+# Mide cuánta memoria gasta la app en Windows: compila la app de esta rama dos veces (opciones de WebView2
+# de siempre y opciones para gastar menos) y mide en la pantalla de entrada y en modo prueba.
+# Se lanza a mano aquí (Run workflow, con la rama de gubusre/Voz).
+# Resultado: en el resumen de la ejecución (Actions → medir-ram).
+name: medir-ram
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Branch or commit of gubusre/Voz', default: main }
+  repository_dispatch:
+    types: [medir-ram]
+jobs:
+  medir:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: client/src-tauri }
+      - run: npm ci && npm install --no-save playwright-core@1.49.1
+        working-directory: client
+      - name: Compilar y medir
+        working-directory: client
+        shell: pwsh
+        run: |
+          # El puerto 9222 solo en esta prueba: así se puede pulsar "Try without server" desde fuera.
+          $base = '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222'
+          $win = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
+          "const { chromium } = require('playwright-core');
+           (async () => { for (let i = 0; i < 30; i++) { try {
+             const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
+             await b.contexts()[0].pages()[0].click('#btnDemo'); console.log('modo prueba'); process.exit(0);
+           } catch { await new Promise((r) => setTimeout(r, 1000)); } } process.exit(1); })();" | Set-Content demo.cjs
+          function Medir($p) {
+            $all = Get-CimInstance Win32_Process
+            $ids = @($p.Id)
+            do { $more = @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId); $ids += $more } while ($more.Count)
+            $s = (Get-Counter '\Process(*)\ID Process', '\Process(*)\Working Set - Private' -ErrorAction SilentlyContinue).CounterSamples
+            $inst = @{}; $s | Where-Object Path -like '*\id process' | ForEach-Object { $inst[[int]$_.CookedValue] = $_.InstanceName }
+            $names = $ids | ForEach-Object { $inst[[int]$_] }
+            "$([math]::Round((($s | Where-Object { $_.Path -like '*working set - private' -and $names -contains $_.InstanceName }) | Measure-Object CookedValue -Sum).Sum / 1MB)) ($($ids.Count) proc.)"
+          }
+          $pruebas = [ordered]@{
+            'Como ahora' = ''
+            'Sin GPU + JS ligero' = ' --disable-gpu --js-flags=--lite-mode'
+          }
+          $tabla = @('| Opciones | Entrada | Modo prueba 1 min | Modo prueba 3 min |', '|---|---|---|---|')
+          foreach ($n in $pruebas.Keys) {
+            $w = $win.PSObject.Copy(); $w | Add-Member -Force additionalBrowserArgs ($base + $pruebas[$n])
+            @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
+            npx tauri build --no-bundle --config cfg.json
+            if ($LASTEXITCODE) { throw 'No compila' }
+            $p = Start-Process src-tauri\target\release\voz.exe -PassThru
+            Start-Sleep 20; $a = Medir $p
+            node demo.cjs; if ($LASTEXITCODE) { throw 'No se pudo entrar en modo prueba' }
+            Start-Sleep 60; $b = Medir $p
+            Start-Sleep 120; $c = Medir $p
+            $tabla += "| $n | $a | $b | $c |"
+            Get-Process voz, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 3
+          }
+          $tabla -join "`n" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY

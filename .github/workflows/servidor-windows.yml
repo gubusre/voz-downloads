@@ -1,0 +1,132 @@
+# Packages the Windows server (LiveKit + Caddy + voz-server.exe) from the private repo gubusre/Voz.
+# From main it also uploads it to the Release "servidor" here: the app's "Update server" button downloads it from there.
+name: servidor-windows
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Branch or commit of gubusre/Voz', default: main }
+  repository_dispatch:
+    types: [servidor-windows]
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+      - uses: oven-sh/setup-bun@v2
+      - name: Compilar voz-server.exe
+        working-directory: server
+        shell: bash
+        run: |
+          mkdir -p ../out
+          bun install --production
+          node --test test/*.test.js # pruebas de entrada, invitación y respawns: si fallan, no se publica
+          BUILD="$(date -u '+%Y-%m-%d %H:%M') $(git rev-parse --short HEAD)"
+          echo "$BUILD" > ../out/build.txt
+          bun build --compile --target=bun-windows-x64 server.js --define "process.env.VOZ_BUILD=\"$BUILD\"" --outfile ../out/voz-server.exe
+      - name: Descargar LiveKit y Caddy para Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir -p tmp out
+          gh release download -R livekit/livekit --pattern '*windows_amd64.zip' -D tmp
+          gh release download -R caddyserver/caddy --pattern 'caddy_*_windows_amd64.zip' -D tmp
+          gh release download -R cloudflare/cloudflared --pattern 'cloudflared-windows-amd64.exe' -O out/cloudflared.exe
+          for z in tmp/*.zip; do unzip -o -q "$z" -d tmp/x; done
+          cp tmp/x/livekit-server.exe out/
+          cp tmp/x/caddy.exe out/
+      - name: Comprobar el script de PowerShell
+        shell: pwsh
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/deploy/windows/servidor.ps1", [ref]$null, [ref]$errs) | Out-Null
+          if ($errs) { $errs; exit 1 }
+          Copy-Item deploy/windows/* out/
+          Get-ChildItem out
+      - name: Probar que arranca
+        shell: pwsh
+        working-directory: out
+        run: |
+          $lk = Start-Process .\livekit-server.exe -ArgumentList '--dev' -PassThru
+          $env:LIVEKIT_API_KEY='devkey'; $env:LIVEKIT_API_SECRET='secret'
+          $vs = Start-Process .\voz-server.exe -PassThru
+          Start-Sleep 6
+          (Invoke-RestMethod http://127.0.0.1:3000/health).ok
+          (Invoke-WebRequest http://127.0.0.1:7880 -UseBasicParsing).StatusCode
+          Stop-Process -Id $lk.Id, $vs.Id -Force
+      - name: Probar el modo túnel (playit)
+        shell: pwsh
+        working-directory: out
+        run: |
+          "LIVEKIT_API_KEY=APItest`nLIVEKIT_API_SECRET=secretsecretsecretsecretsecret`nSERVER_PASSWORD=a`nADMIN_PASSWORD=b`nSESSION_SECRET=c`nTUNEL_VOZ=localhost:7890" | Set-Content config.txt
+          $env:VOZ_URL_PUBLICA = 'http://127.0.0.1:8080' # sin túnel de Cloudflare: a veces da 429 y la prueba falla
+          $ps = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Tunel' -PassThru -RedirectStandardOutput ps.log -RedirectStandardError ps.err.log
+          Start-Sleep 15
+          Start-Sleep 30
+          if (-not (Test-Path DATOS-SERVIDOR.txt)) { Get-Content ps.log, ps.err.log, logs\*.log -ErrorAction Continue; throw 'servidor.ps1 no ha arrancado' }
+          Get-Content livekit.yaml, Caddyfile, logs\*.log, DATOS-SERVIDOR.txt
+          (Invoke-RestMethod http://127.0.0.1:8080/health).ok
+          (Invoke-WebRequest http://127.0.0.1:8080 -UseBasicParsing).StatusCode
+          $url = (Select-String -Path DATOS-SERVIDOR.txt -Pattern 'https?://\S+').Matches[0].Value
+          for ($i = 0; $i -lt 10; $i++) { try { (Invoke-RestMethod "$url/health").ok; break } catch { Start-Sleep 5 } }
+          if ($i -eq 10) { throw "No responde $url/health" }
+          .\caddy.exe validate --config Caddyfile --adapter caddyfile
+          # Solo un servidor a la vez: un segundo servidor.ps1 se cierra sin tocar el primero
+          $p2 = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Tunel' -PassThru -RedirectStandardOutput ps2.log
+          if (-not $p2.WaitForExit(40000)) { throw 'El segundo servidor.ps1 no se ha cerrado' }
+          Get-Content ps2.log
+          (Invoke-RestMethod http://127.0.0.1:8080/health).ok
+          # Arranque automático al entrar en Windows y vigilancia de los túneles
+          Get-ScheduledTask 'Servidor Voz' | Select-Object TaskName, State
+          Get-Content datos\tuneles.json
+          Unregister-ScheduledTask -TaskName 'Servidor Voz' -Confirm:$false
+          # Si voz-server se cierra (o se reinicia desde la app), servidor.ps1 lo vuelve a arrancar
+          Get-Process voz-server | Stop-Process -Force
+          Start-Sleep 15
+          (Invoke-RestMethod http://127.0.0.1:8080/health).ok
+          Get-Content logs\voz-server.anterior.log
+          # "Update server": baja de la Release "servidor" el exe y cambia el que hay (con PowerShell 5.1, como en el PC)
+          Set-Content datos\actualizar 'ci'
+          for ($i = 0; $i -lt 60 -and -not ((Get-Content datos\actualizacion.txt -ErrorAction SilentlyContinue) -match '^(Updated|Update failed)'); $i++) { Start-Sleep 5 }
+          Get-Content datos\actualizacion.txt
+          if (-not ((Get-Content datos\actualizacion.txt) -match '^Updated')) { throw 'No se ha actualizado' }
+          for ($i = 0; $i -lt 12; $i++) { try { (Invoke-RestMethod http://127.0.0.1:8080/health).ok; break } catch { Start-Sleep 5 } }
+          if ($i -eq 12) {
+            Get-Content ps.log, ps.err.log -ErrorAction Continue
+            Get-ChildItem logs | Format-Table Name, Length, LastWriteTime
+            Get-Content logs\*.log -ErrorAction Continue
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|voz-server|livekit|caddy' } | Format-Table ProcessId, ParentProcessId, CommandLine -AutoSize -Wrap
+            throw 'Después de actualizar no responde'
+          }
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*servidor.ps1*' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Stop-Process -Id $ps.Id -Force -ErrorAction SilentlyContinue
+          Get-Process livekit-server, voz-server, caddy, cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          # Dejar el exe y el script de esta compilación (la prueba de actualizar los cambió por los de la Release)
+          Move-Item -Force voz-server.anterior.exe voz-server.exe
+          if (Test-Path servidor.anterior.ps1) { Move-Item -Force servidor.anterior.ps1 servidor.ps1 }
+          Remove-Item config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, logs, datos, caddy-data, ps*.log -Recurse -Force -ErrorAction SilentlyContinue
+      - name: Publicar para "Update server" (solo main)
+        if: (inputs.ref || github.event.client_payload.ref || 'main') == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Prerelease y no "latest": así la app (latest.json) no la confunde con una versión de la app
+          gh release view servidor >/dev/null 2>&1 || gh release create servidor --prerelease --latest=false \
+            --title 'Server (automatic update)' --notes 'Latest voz-server.exe for the Update server button. Do not delete.'
+          gh release upload servidor out/voz-server.exe deploy/windows/servidor.ps1 --clobber
+          gh release upload servidor out/build.txt --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voz-servidor-windows
+          path: |
+            out/*.exe
+            out/*.ps1
+            out/*.bat
