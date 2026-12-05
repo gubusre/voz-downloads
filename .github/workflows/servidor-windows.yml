@@ -71,6 +71,10 @@ jobs:
           Start-Sleep 30
           if (-not (Test-Path DATOS-SERVIDOR.txt)) { Get-Content ps.log, ps.err.log, logs\*.log -ErrorAction Continue; throw 'servidor.ps1 no ha arrancado' }
           Get-Content livekit.yaml, Caddyfile, logs\*.log, DATOS-SERVIDOR.txt
+          Get-Content ps.log, ps.err.log -ErrorAction Continue
+          Get-ChildItem logs | Format-Table Name, Length, LastWriteTime
+          Get-Process livekit-server, voz-server, caddy -ErrorAction Continue | Format-Table Id, Name, StartTime
+          icacls .
           (Invoke-RestMethod http://127.0.0.1:8080/health).ok
           (Invoke-WebRequest http://127.0.0.1:8080 -UseBasicParsing).StatusCode
           $url = (Select-String -Path DATOS-SERVIDOR.txt -Pattern 'https?://\S+').Matches[0].Value
