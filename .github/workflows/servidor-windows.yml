@@ -77,6 +77,18 @@ jobs:
           for ($i = 0; $i -lt 10; $i++) { try { (Invoke-RestMethod "$url/health").ok; break } catch { Start-Sleep 5 } }
           if ($i -eq 10) { throw "No responde $url/health" }
           .\caddy.exe validate --config Caddyfile --adapter caddyfile
+          # Los programas que reciben conexiones de fuera arrancan sin permisos de administrador
+          Add-Type @'
+          using System; using System.Runtime.InteropServices;
+          public static class Elev {
+            [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
+            [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int l, out int r);
+            // Elevado o con el grupo Administradores activo
+            public static bool Of(System.Diagnostics.Process p) { IntPtr t; int v, r; OpenProcessToken(p.Handle, 0xA, out t); GetTokenInformation(t, 20, out v, 4, out r);
+              return v != 0 || new System.Security.Principal.WindowsPrincipal(new System.Security.Principal.WindowsIdentity(t)).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
+          }
+          '@
+          foreach ($n in 'voz-server', 'livekit-server', 'caddy') { $e = [Elev]::Of((Get-Process $n)[0]); "$n admin: $e"; if ($e) { throw "$n corre como administrador" } }
           # Solo un servidor a la vez: un segundo servidor.ps1 se cierra sin tocar el primero
           $p2 = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Tunel' -PassThru -RedirectStandardOutput ps2.log
           if (-not $p2.WaitForExit(40000)) { throw 'El segundo servidor.ps1 no se ha cerrado' }
