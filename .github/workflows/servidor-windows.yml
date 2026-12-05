@@ -71,10 +71,6 @@ jobs:
           Start-Sleep 30
           if (-not (Test-Path DATOS-SERVIDOR.txt)) { Get-Content ps.log, ps.err.log, logs\*.log -ErrorAction Continue; throw 'servidor.ps1 no ha arrancado' }
           Get-Content livekit.yaml, Caddyfile, logs\*.log, DATOS-SERVIDOR.txt
-          Get-Content ps.log, ps.err.log -ErrorAction Continue
-          Get-ChildItem logs | Format-Table Name, Length, LastWriteTime
-          Get-Process livekit-server, voz-server, caddy -ErrorAction Continue | Format-Table Id, Name, StartTime
-          icacls .
           (Invoke-RestMethod http://127.0.0.1:8080/health).ok
           (Invoke-WebRequest http://127.0.0.1:8080 -UseBasicParsing).StatusCode
           $url = (Select-String -Path DATOS-SERVIDOR.txt -Pattern 'https?://\S+').Matches[0].Value
@@ -92,8 +88,6 @@ jobs:
               return v != 0 || new System.Security.Principal.WindowsPrincipal(new System.Security.Principal.WindowsIdentity(t)).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
           }
           '@
-          "pwsh (admin del runner): $([Elev]::Of((Get-Process -Id $PID)))"
-          Get-Content ps.log
           foreach ($n in 'voz-server', 'livekit-server', 'caddy') { $e = [Elev]::Of((Get-Process $n)[0]); "$n admin: $e"; if ($e) { throw "$n corre como administrador" } }
           # Solo un servidor a la vez: un segundo servidor.ps1 se cierra sin tocar el primero
           $p2 = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Tunel' -PassThru -RedirectStandardOutput ps2.log
