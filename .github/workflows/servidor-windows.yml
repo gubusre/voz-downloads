@@ -83,7 +83,9 @@ jobs:
           public static class Elev {
             [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
             [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int l, out int r);
-            public static bool Of(System.Diagnostics.Process p) { IntPtr t; int v, r; OpenProcessToken(p.Handle, 8, out t); GetTokenInformation(t, 20, out v, 4, out r); return v != 0; }
+            // Elevado o con el grupo Administradores activo
+            public static bool Of(System.Diagnostics.Process p) { IntPtr t; int v, r; OpenProcessToken(p.Handle, 8, out t); GetTokenInformation(t, 20, out v, 4, out r);
+              return v != 0 || new System.Security.Principal.WindowsPrincipal(new System.Security.Principal.WindowsIdentity(t)).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
           }
           '@
           "pwsh (admin del runner): $([Elev]::Of((Get-Process -Id $PID)))"
