@@ -1,0 +1,73 @@
+# Prueba la actualización antes de publicar: instala la versión publicada (la última Release), compila el
+# instalador de la rama y lo pasa por encima como lo hace la actualización automática. Comprueba que queda
+# la versión nueva, que arranca y sigue abierta, y que Windows Defender no la marca.
+# Se lanza a mano (Run workflow, con la rama de gubusre/Voz) o sola al subir cambios a esta rama de pruebas.
+# Resultado: en el resumen de la ejecución (Actions → probar-actualizacion).
+name: probar-actualizacion
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Branch or commit of gubusre/Voz', default: main }
+  repository_dispatch:
+    types: [probar-actualizacion]
+  push:
+    branches: [claude/project-thread-lprisf]
+    paths: [.github/workflows/probar-actualizacion.yml]
+jobs:
+  probar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.event.client_payload.ref || 'claude/project-thread-lprisf' }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: client/src-tauri }
+      - run: npm ci
+        working-directory: client
+      - name: Compilar el instalador nuevo
+        working-directory: client
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.VOZ_ACTUALIZATION }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: npx tauri build --bundles nsis
+      - name: Instalar la publicada y actualizar encima
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $out = @()
+          $new = Get-ChildItem client/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          gh release download --pattern '*-setup.exe' --dir old
+          $old = Get-ChildItem old/*-setup.exe | Select-Object -First 1
+          $exe = "$env:LOCALAPPDATA\Voz\voz.exe"
+          $out += "Antes: $($old.Name) · Nueva: $($new.Name)"
+          Start-Process $old.FullName '/S' -Wait
+          if (-not (Test-Path $exe)) { $exe = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter voz.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
+          $out += "Instalada: $exe ($((Get-Item $exe).VersionInfo.ProductVersion))"
+          $p = Start-Process $exe -PassThru; Start-Sleep 10
+          # Lo que hace la actualización automática: cierra la app y abre el instalador nuevo en modo pasivo
+          Stop-Process $p -Force -ErrorAction SilentlyContinue; Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process $new.FullName '/P', '/UPDATE' -Wait
+          $v = (Get-Item $exe).VersionInfo.ProductVersion
+          $out += "Después de actualizar: $v"
+          $p = Start-Process $exe -PassThru; Start-Sleep 20
+          $vivo = -not $p.HasExited
+          $out += "Arranca y sigue abierta 20 s: $(if ($vivo) { 'sí' } else { "NO (código $($p.ExitCode))" })"
+          Stop-Process $p -Force -ErrorAction SilentlyContinue
+          # Windows Defender: definiciones al día y análisis de la carpeta instalada
+          $d = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          if ($d.AntivirusEnabled) {
+            Update-MpSignature -ErrorAction SilentlyContinue
+            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File (Split-Path $exe) -DisableRemediation | Out-Null
+            $t = Get-MpThreat -ErrorAction SilentlyContinue | Where-Object { $_.Resources -match 'Voz' }
+            $out += "Defender: $(if ($t) { 'LA MARCA: ' + ($t.ThreatName -join ', ') } else { 'no la marca' })"
+          } else { $out += 'Defender: apagado en esta máquina de GitHub (no se puede comprobar aquí)' }
+          $out -join "`n`n" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          $esperada = (Get-Content client/src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if (-not $vivo -or $v -notlike "$esperada*") { throw 'La actualización no ha funcionado' }

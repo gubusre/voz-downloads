@@ -5,39 +5,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voz – Download</title>
 <style>
-  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #1e1f22; color: #ddd; }
-  main { max-width: 560px; margin: 0 auto; padding: 48px 16px; text-align: center; }
-  h1 { margin: 0 0 4px; font-size: 40px; color: #fff; }
-  .btn { display: inline-block; margin: 28px 0 8px; padding: 16px 32px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 20px; font-weight: 600; text-decoration: none; }
-  .btn:hover { background: #2563eb; }
-  .small { color: #999; font-size: 14px; }
-  .box { margin-top: 36px; padding: 16px; border-radius: 8px; background: #2b2d31; text-align: left; font-size: 14px; }
-  .box b { color: #fff; }
-  a { color: #7aa7ff; }
+  /* Estilo propio parecido a una web de juego medieval (madera, pergamino y dorado), sin imágenes */
+  body { margin: 0; font: 13px/1.5 Verdana, Tahoma, sans-serif; color: #2b1d0e; background: #120d08 radial-gradient(ellipse at top, #3a2a18, #120d08 70%) fixed; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 12px 48px; }
+  h1 { margin: 0; text-align: center; font: bold 44px Georgia, 'Times New Roman', serif; color: #f2c75c; text-shadow: 0 2px 0 #000, 0 0 12px #a8741a; letter-spacing: 2px; }
+  .tag { text-align: center; color: #d8c49a; margin-bottom: 24px; }
+  .box { margin: 0 0 16px; border: 1px solid #000; outline: 2px solid #7a5a2c; background: #f1e0c6; box-shadow: 0 4px 12px #000a; }
+  .box h2 { margin: 0; padding: 5px 10px; font-size: 13px; color: #f2e6cc; background: linear-gradient(#6b4a2b, #4a3019); border-bottom: 1px solid #000; }
+  .in { padding: 12px 14px; }
+  .os { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #c9b08a; }
+  .os:last-child { border-bottom: 0; }
+  .os b { font-size: 15px; }
+  .os small { grid-column: 1; color: #6b5537; }
+  .btn { grid-row: span 2; display: inline-block; padding: 8px 16px; border: 1px solid #000; border-radius: 3px; color: #fff3d6; font-weight: bold; text-decoration: none; text-align: center;
+    background: linear-gradient(#c8862e, #8a5216); box-shadow: inset 0 1px 0 #f0c070, 0 1px 2px #0008; white-space: nowrap; }
+  .btn:hover { background: linear-gradient(#dc9a3e, #9c6020); }
+  .btn.alt { background: linear-gradient(#8b7b62, #5c4f3d); box-shadow: inset 0 1px 0 #b9a888, 0 1px 2px #0008; }
+  .here { background: #fff3dc; margin: 0 -14px; padding: 10px 14px; }
+  ol { margin: 6px 0; padding-left: 22px; }
+  .small { color: #d8c49a; text-align: center; font-size: 11px; }
+  a { color: #7a3b0c; }
+  .small a { color: #f2c75c; }
 </style>
 </head>
 <body>
 <main>
   <h1>Voz</h1>
-  <div>Light voice chat for the team.</div>
-  <a class="btn" id="win" href="https://github.com/gubusre/voz-downloads/releases/latest">Download for Windows</a>
-  <div class="small" id="ver">Windows 10 / 11 · 64-bit</div>
-  <div class="small">Already installed? The app updates itself.</div>
+  <div class="tag">Light voice chat for the team</div>
+
   <div class="box">
-    <b>Windows shows a warning?</b> The app is not signed (signing costs money), so Windows may be careful with it.<br>
-    • <b>"Windows protected your PC"</b>: click <i>More info</i> → <i>Run anyway</i>.<br>
-    • <b>Defender says "Bearfoos"</b>: it is a false alarm. Download it again from this page.
+    <h2>Download</h2>
+    <div class="in">
+      <div class="os" data-os="win"><b>Windows</b><a class="btn" data-ext="-setup.exe" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Windows 10 / 11 · 64-bit</small></div>
+      <div class="os" data-os="mac"><b>macOS</b><a class="btn" data-ext=".dmg" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Apple Silicon (M1 or newer)</small></div>
+      <div class="os" data-os="linux"><b>Linux</b><a class="btn" data-ext=".AppImage" href="https://github.com/gubusre/voz-downloads/releases/latest">AppImage</a><small>Most distributions · <a data-ext=".deb" href="https://github.com/gubusre/voz-downloads/releases/latest">.deb (Ubuntu, Debian)</a></small></div>
+      <p id="ver" style="margin: 8px 0 0; color: #6b5537">Already installed? The app updates itself.</p>
+    </div>
   </div>
-  <p class="small"><a href="https://github.com/gubusre/voz-downloads/releases/latest">macOS, Linux and older versions</a></p>
+
+  <div class="box">
+    <h2>Windows warns about the app?</h2>
+    <div class="in">
+      The app is not signed (signing costs money), so Windows can be careful with it. It is a false alarm.
+      <ol>
+        <li><b>"Windows protected your PC"</b>: click <i>More info</i> → <i>Run anyway</i>.</li>
+        <li><b>Defender deletes it</b> (for example "Bearfoos"): open <i>Windows Security</i> → <i>Virus &amp; threat protection</i> → <i>Protection history</i>, click the Voz item → <i>Actions</i> → <i>Allow on device</i>. Then download it again from this page.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2>macOS says it cannot be opened?</h2>
+    <div class="in">Right-click the app → <i>Open</i> → <i>Open</i>. Only the first time.</div>
+  </div>
+
+  <p class="small"><a href="https://github.com/gubusre/voz-downloads/releases">Older versions</a></p>
   <p class="small">© 2026 Guillem Busquets. All rights reserved.</p>
 </main>
 <script>
-  // El botón apunta al instalador de la última versión (si GitHub no responde, a la página de Releases).
+  // Cada botón apunta al archivo de la última versión (si GitHub no responde, a la página de Releases).
+  // El sistema de quien entra sale resaltado.
+  const os = /Mac/.test(navigator.platform) ? 'mac' : /Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent) ? 'linux' : 'win';
+  document.querySelector(`[data-os="${os}"]`).classList.add('here');
   fetch('https://api.github.com/repos/gubusre/voz-downloads/releases/latest').then((r) => r.json())
     .then((r) => {
-      const exe = r.assets.find((a) => a.name.endsWith('-setup.exe'));
-      if (exe) document.getElementById('win').href = exe.browser_download_url;
-      document.getElementById('ver').textContent = `Version ${r.tag_name.slice(1)} · Windows 10 / 11 · 64-bit · ${Math.round(exe.size / 1e6)} MB`;
+      for (const a of document.querySelectorAll('[data-ext]')) {
+        const f = r.assets.find((x) => x.name.endsWith(a.dataset.ext));
+        if (f) { a.href = f.browser_download_url; a.title = `${f.name} · ${Math.round(f.size / 1e6)} MB`; }
+      }
+      document.getElementById('ver').textContent = `Version ${r.tag_name.slice(1)}. Already installed? The app updates itself.`;
     })
     .catch(() => {});
 </script>
