@@ -26,6 +26,7 @@
   .small { color: #d8c49a; text-align: center; font-size: 11px; }
   a { color: #7a3b0c; }
   .small a { color: #f2c75c; }
+  .os small a { color: #a3360c; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -36,18 +37,19 @@
   <div class="box">
     <h2>Download</h2>
     <div class="in">
-      <div class="os" data-os="win"><b>Windows</b><a class="btn" data-ext="-setup.exe" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Windows 10 / 11 · 64-bit</small></div>
+      <div class="os" data-os="win"><b>Windows</b><a class="btn" data-ext="-setup.exe" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Windows 10 / 11 · 64-bit · <a href="#warn">⚠ Windows may warn you: it is safe, see how</a></small></div>
       <div class="os" data-os="mac"><b>macOS</b><a class="btn" data-ext=".dmg" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Apple Silicon (M1 or newer)</small></div>
       <div class="os" data-os="linux"><b>Linux</b><a class="btn" data-ext=".AppImage" href="https://github.com/gubusre/voz-downloads/releases/latest">AppImage</a><small>Most distributions · <a data-ext=".deb" href="https://github.com/gubusre/voz-downloads/releases/latest">.deb (Ubuntu, Debian)</a></small></div>
       <p id="ver" style="margin: 8px 0 0; color: #6b5537">Already installed? The app updates itself.</p>
     </div>
   </div>
 
-  <div class="box">
+  <div class="box" id="warn">
     <h2>Windows warns about the app?</h2>
     <div class="in">
       The app is not signed (signing costs money), so Windows can be careful with it. It is a false alarm.
       <ol>
+        <li><b>The browser says it "is not commonly downloaded"</b>: in Edge click <i>…</i> → <i>Keep</i> → <i>Show more</i> → <i>Keep anyway</i>. In Chrome click <i>Keep</i>.</li>
         <li><b>"Windows protected your PC"</b>: click <i>More info</i> → <i>Run anyway</i>.</li>
         <li><b>Defender deletes it</b> (for example "Bearfoos"): open <i>Windows Security</i> → <i>Virus &amp; threat protection</i> → <i>Protection history</i>, click the Voz item → <i>Actions</i> → <i>Allow on device</i>. Then download it again from this page.</li>
       </ol>
