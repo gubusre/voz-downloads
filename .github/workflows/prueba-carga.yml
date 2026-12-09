@@ -52,9 +52,10 @@ jobs:
             T=$(lk $AUTH token create --join --room carga-diag --identity diag --valid-for 5m 2>&1 | grep -oE 'eyJ[A-Za-z0-9._-]+' | head -1)
             { echo "## Diagnóstico"; echo '```'
               echo "validate: $(curl -s -o /dev/null -w '%{http_code}' "$WEB/rtc/validate?access_token=$T")"
-              echo "playit: $(getent hosts 147.185.221.218 woody-rebecca.tun.ply.gg 2>&1)"
+              echo "playit IPv4: $(getent ahostsv4 woody-rebecca.tun.ply.gg | awk '{print $1}' | sort -u | tr '\n' ' ')"
+              echo "TCP 25755: $(timeout 6 bash -c 'echo > /dev/tcp/147.185.221.218/25755' && echo abre || echo no abre)"
               timeout 60 lk $AUTH ${LT#lk } --verbose --room carga-diag --audio-publishers 1 --subscribers 1 --duration 15s 2>&1 \
-                | sed -E "s#$LK_URL#<servidor>#g; s#${WEB}#<servidor>#g; s#$T#<token>#g" | grep -viE 'secret' | head -120
+                | sed -E "s#$LK_URL#<servidor>#g; s#${WEB}#<servidor>#g; s#$T#<token>#g" | grep -iE 'state changed|ice|failed|connected|error' | grep -viE 'secret|sdp|candidate' | head -40
               echo '```'; } > $R
             cat $R >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
