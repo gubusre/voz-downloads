@@ -8,9 +8,6 @@ on:
     - cron: '40 10 * * *'
     - cron: '40 14 * * *'
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-6625xe]
-    paths: ['.github/bosses/**', '.github/workflows/bosses.yml']
 permissions:
   contents: write
 concurrency: bosses
