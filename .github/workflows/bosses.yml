@@ -1,0 +1,35 @@
+# Bosses de Tibia para la pestaña Bosses de la app: cada día después del server save mira en TibiaData
+# qué bosses murieron ayer en cada mundo y guarda el historial y la previsión en la rama "bosses"
+# (la app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/bosses/worlds/<Mundo>.json).
+# Dos veces por si TibiaData tarda en tener los datos nuevos (la segunda solo hace los mundos que faltan).
+name: bosses
+on:
+  schedule:
+    - cron: '40 10 * * *'
+    - cron: '40 14 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: bosses
+jobs:
+  bosses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - name: Rama bosses
+        run: |
+          if git ls-remote --exit-code https://github.com/${{ github.repository }} bosses; then
+            git clone --depth 1 --branch bosses https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} data
+          else
+            mkdir data && cd data && git init -b bosses && git remote add origin https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node code/.github/bosses/bosses.mjs data
+      - name: Guardar
+        working-directory: data
+        run: |
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && (git diff --cached --quiet || git commit -qm "Bosses $(date -u +%F)") && git push origin bosses
