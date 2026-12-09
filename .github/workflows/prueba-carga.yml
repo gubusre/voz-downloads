@@ -48,6 +48,16 @@ jobs:
           export LIVEKIT_URL="$LK_URL" LIVEKIT_API_KEY="$LK_KEY" LIVEKIT_API_SECRET="$LK_SECRET"
           EXTRA=""; grep -q -- '--simulate-speakers' ayuda.txt && EXTRA="--simulate-speakers"
           R=resultado.md
+          if [ "$PASOS" = diag ]; then # diagnóstico: ¿entra la señal por el túnel web? ¿y la voz por playit?
+            T=$(lk $AUTH token create --join --room carga-diag --identity diag --valid-for 5m 2>&1 | grep -oE 'eyJ[A-Za-z0-9._-]+' | head -1)
+            { echo "## Diagnóstico"; echo '```'
+              echo "validate: $(curl -s -o /dev/null -w '%{http_code}' "$WEB/rtc/validate?access_token=$T")"
+              echo "playit: $(getent hosts 147.185.221.218 woody-rebecca.tun.ply.gg 2>&1)"
+              timeout 60 lk $AUTH ${LT#lk } --verbose --room carga-diag --audio-publishers 1 --subscribers 1 --duration 15s 2>&1 \
+                | sed -E "s#$LK_URL#<servidor>#g; s#${WEB}#<servidor>#g; s#$T#<token>#g" | grep -viE 'secret' | head -120
+              echo '```'; } > $R
+            cat $R >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
           { echo "## Prueba de carga ($(date -u '+%Y-%m-%d %H:%M UTC'))"; echo
             echo "| Personas | Hablando | Pistas recibidas | Audio perdido | Respuesta web (ms) | Errores |"
             echo "|---|---|---|---|---|---|"; } > $R
