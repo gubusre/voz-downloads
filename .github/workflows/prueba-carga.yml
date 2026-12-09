@@ -39,6 +39,7 @@ jobs:
         run: curl -sSL https://get.livekit.io/cli | bash && lk --version
       - name: Probar por pasos
         run: |
+          set +e # los fallos de lk se apuntan en la tabla, no cortan la prueba
           [ -n "$LK_URL" ] && [ -n "$LK_KEY" ] && [ -n "$LK_SECRET" ] || { echo "Faltan los secretos LK_URL, LK_KEY o LK_SECRET"; exit 1; }
           WEB="${LK_URL/wss:/https:}"
           EXTRA=""; lk load-test --help 2>&1 | grep -q -- '--simulate-speakers' && EXTRA="--simulate-speakers"
@@ -68,7 +69,8 @@ jobs:
             # Parar si se degrada mucho: más de un 10 % de audio perdido, menos del 90 % de pistas o lk falló
             l=${loss%\%}; got=${tracks%/*}; want=${tracks#*/}
             if [ $code -ne 0 ] || [ -z "$tracks" ] || awk -v l="${l:-100}" -v g="${got:-0}" -v w="${want:-1}" 'BEGIN { exit !(l > 10 || g < 0.9 * w) }'; then
-              echo; echo "Paro en $n personas: el servidor ya no aguanta bien." >> $R; break
+              { echo; echo "Paro en $n personas: el servidor ya no aguanta bien."; echo; echo "<details><summary>Salida de lk ($n personas)</summary>"; echo; echo '```'
+                sed -E "s#$LK_URL#<servidor>#g; s#${WEB}#<servidor>#g" out-$n.txt | tail -40; echo '```'; echo "</details>"; } >> $R; break
             fi
             sleep 20
           done
