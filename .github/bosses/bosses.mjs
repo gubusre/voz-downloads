@@ -18,9 +18,10 @@ const BOSSES = ['Arachir the Ancient One', 'Arthom the Hunter', 'Barbaria', 'Bat
   'The Blightfather', 'The Evil Eye', 'The Frog Prince', 'The Handmaiden', 'The Hungerer', 'The Imperor',
   'The Manhunter', 'The Mean Masher', 'The Old Whopper', 'The Pale Count', 'The Plasmother', 'The Voice of Ruin',
   'The Welter', 'Tyrn', 'Tzumrah the Dazzler', 'Warlord Ruzad', 'White Pale', 'Willi Wasp', 'Xenia', 'Yaga the Crone',
-  'Yakchal', 'Yeti', 'Zarabustor', 'Zevelon Duskbringer', 'Zomba', 'Zulazza the Corruptor', 'Zushuka',
+  'Yeti', 'Zarabustor', 'Zevelon Duskbringer', 'Zomba', 'Zulazza the Corruptor', 'Zushuka',
   "Gaz'haragoth", 'Midnight Panther', 'Undead Cavebear', 'Draptor', 'Crystal Wolf', 'Dryad', 'Wild Horse',
-  'Shadowpelt', 'Sharpclaw', 'Black Vixen', 'Bloodback', 'Darkfang', 'Feroxa', 'Mawhawk', 'Deathbine', 'Lizard Gate Guardian'];
+  'Feroxa', 'Mawhawk', 'Deathbine', 'Lizard Gate Guardian', 'Apprentice Sheng', 'Ron the Ripper', 'Deadeye Devious',
+  'Brutus Bloodbeard', 'Lethal Lissy'];
 const key = (s) => s.toLowerCase();
 const known = new Map(BOSSES.map((b) => [key(b), b]));
 
@@ -91,8 +92,9 @@ for (const w of worlds) {
         out.from = dayOf(Date.parse(last) + out.min * 864e5); out.to = dayOf(Date.parse(last) + out.max * 864e5);
       }
     }
+    out.daily = g.length >= 5 && pct(g, 0.5) <= 1; // muere casi cada día (de quest o siempre está): no interesa
     return out;
-  }).filter((x) => x.last || x.samples);
+  }).filter((x) => (x.last || x.samples) && !x.daily).map(({ daily, ...x }) => x);
   fs.writeFileSync(path.join(dir, 'worlds', `${w}.json`), JSON.stringify({ updated: today, killedDay: yesterday, since: hist.start ||= today, bosses }));
 }
 fs.writeFileSync(histFile, JSON.stringify(hist));
