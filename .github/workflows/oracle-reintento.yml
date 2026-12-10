@@ -1,0 +1,71 @@
+# Intenta cada 10 minutos (5 rondas por ejecución) crear el servidor gratis de Oracle (Ampere) hasta que haya hueco.
+# Está aquí (repo público) porque los minutos son gratis; en el repo privado solo podía ir cada 2 horas.
+# Si faltan los secretos no hace nada (sale bien sin intentar).
+# Necesita 3 secretos en Settings → Secrets and variables → Actions:
+#   OCI_CONFIG      el texto que Oracle enseña al crear la clave de API ([DEFAULT] user=... etc.)
+#   OCI_KEY         el contenido del archivo .pem (clave privada) que descargaste
+#   SSH_PUBLIC_KEY  tu clave SSH pública (para entrar luego al servidor)
+# Cuando lo consigue abre un issue (te llega un email; la IP se mira en la consola de Oracle, este repo es público) y se desactiva solo.
+name: oracle-reintento
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+permissions:
+  issues: write
+  actions: write
+concurrency: oracle-reintento
+jobs:
+  intentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Configurar oci
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: |
+          if [ -z "$OCI_CONFIG" ] || [ -z "$OCI_KEY" ] || [ -z "$SSH_PUBLIC_KEY" ]; then echo "Faltan secretos OCI_CONFIG, OCI_KEY o SSH_PUBLIC_KEY: no intento"; echo "SIN_SECRETOS=1" >> "$GITHUB_ENV"; exit 0; fi
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          { echo '[DEFAULT]'; for k in user fingerprint tenancy region; do printf '%s\n' "$OCI_CONFIG" | grep -oE "$k=[^ ]+" | head -1; done
+            echo "key_file=$HOME/.oci/key.pem"; } > ~/.oci/config
+          chmod 600 ~/.oci/*
+          printf '%s\n' "$SSH_PUBLIC_KEY" > ~/ssh.pub
+          pip install -q oci-cli
+      - name: Crear servidor
+        if: env.SIN_SECRETOS != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -u
+          C=$(grep -m1 '^tenancy' ~/.oci/config | cut -d= -f2 | tr -d ' \r')
+          YA=$(oci compute instance list -c "$C" --display-name voz --lifecycle-state RUNNING --query 'data[].id' --raw-output)
+          if echo "$YA" | grep -q ocid1.instance; then
+            echo "Ya existe un servidor 'voz'."; gh workflow disable oracle-reintento; exit 0
+          fi
+          AD=$(oci iam availability-domain list -c "$C" --query 'data[0].name' --raw-output)
+          SUBNET=$(oci network subnet list -c "$C" --all --query "data[?contains(\"display-name\",'public subnet-voz-red')].id | [0]" --raw-output)
+          IMG=$(oci compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" \
+            --shape VM.Standard.A1.Flex --sort-by TIMECREATED --query "data[?!contains(\"display-name\",'Minimal')].id | [0]" --raw-output)
+          echo "Zona: $AD  Subred: $SUBNET  Imagen: $IMG"
+          for ronda in 1 2 3 4 5; do
+          for cfg in '{"ocpus":2,"memoryInGBs":12}' '{"ocpus":1,"memoryInGBs":6}'; do
+            echo "Intento con $cfg ..."
+            if OUT=$(oci compute instance launch -c "$C" --availability-domain "$AD" --display-name voz \
+                --shape VM.Standard.A1.Flex --shape-config "$cfg" --image-id "$IMG" --subnet-id "$SUBNET" \
+                --assign-public-ip true --ssh-authorized-keys-file ~/ssh.pub \
+                --wait-for-state RUNNING --query 'data.id' --raw-output 2>&1); then
+              ID=$(echo "$OUT" | grep -o 'ocid1.instance[^" ]*' | tail -1)
+              gh issue create --title "¡Servidor de Oracle conseguido!" \
+                --body "Se ha creado el servidor gratis (Ampere $cfg) con el nombre voz. Su IP pública está en la consola de Oracle (Compute → Instances → voz)."
+              echo "Conseguido"
+              gh workflow disable oracle-reintento
+              exit 0
+            fi
+            echo "$OUT" | grep -qiE "capacity|TooManyRequests" && echo "   Sin hueco todavía." || { echo "$OUT" | grep -viE 'ocid|key|fingerprint'; exit 1; }
+            sleep 20
+          done
+          sleep 60
+          done
