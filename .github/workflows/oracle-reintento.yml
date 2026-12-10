@@ -49,7 +49,6 @@ jobs:
           SUBNET=$(oci network subnet list -c "$C" --all --query "data[?contains(\"display-name\",'public subnet-voz-red')].id | [0]" --raw-output)
           IMG=$(oci compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" \
             --shape VM.Standard.A1.Flex --sort-by TIMECREATED --query "data[?!contains(\"display-name\",'Minimal')].id | [0]" --raw-output)
-          echo "Zona: $AD  Subred: $SUBNET  Imagen: $IMG"
           for ronda in 1 2 3 4 5; do
           for cfg in '{"ocpus":2,"memoryInGBs":12}' '{"ocpus":1,"memoryInGBs":6}'; do
             echo "Intento con $cfg ..."
