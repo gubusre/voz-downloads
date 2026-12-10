@@ -26,7 +26,7 @@ jobs:
       PARTE: ${{ matrix.parte }}
     steps:
       - uses: actions/checkout@v4
-      - run: grep -E '^(PASOS|INICIO|PR)=' carga/grande.txt >> "$GITHUB_ENV"
+      - run: grep -E '^(PASOS|INICIO|PR|RITMO)=' carga/grande.txt >> "$GITHUB_ENV"
       - name: Instalar LiveKit CLI
         run: curl -sSL https://get.livekit.io/cli | bash
       - name: Pasos
@@ -38,8 +38,8 @@ jobs:
             n=${p%:*}; h=${p#*:}; subs=$(( (n - h) / 5 )); pubs=0
             [ "$PARTE" = 0 ] && { pubs=$h; subs=$(( n - h - 4 * subs )); }
             t=$(( INICIO + k * 150 )); now=$(date +%s); [ $t -gt $now ] && sleep $(( t - now ))
-            timeout 200 lk --legacy-auth perf load-test --room "grande-$n-$GITHUB_RUN_ID" --audio-publishers $pubs \
-              --subscribers $subs --duration 90s --num-per-second 10 --simulate-speakers > r/out-$n.txt 2>&1
+            timeout 420 lk --legacy-auth perf load-test --room "grande-$n-$GITHUB_RUN_ID" --audio-publishers $pubs \
+              --subscribers $subs --duration 90s --num-per-second ${RITMO:-10} --simulate-speakers > r/out-$n.txt 2>&1
             grep -E 'Total' r/out-$n.txt | grep -E '[0-9]+/[0-9]+' | tail -1 > r/total-$n.txt
             grep -c 'could not connect' r/out-$n.txt > r/fallos-$n.txt
             k=$((k + 1))
