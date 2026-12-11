@@ -38,7 +38,7 @@ jobs:
           gh release download -R livekit/livekit --pattern '*windows_amd64.zip' -D tmp
           gh release download -R caddyserver/caddy --pattern 'caddy_*_windows_amd64.zip' -D tmp
           gh release download -R cloudflare/cloudflared --pattern 'cloudflared-windows-amd64.exe' -O out/cloudflared.exe
-          for z in tmp/*.zip; do unzip -o -q "$z" -d tmp/x; done
+          for z in tmp/*.zip; do 7z x -y -bd "$z" -otmp/x > /dev/null; done # unzip ya no viene en el runner de Windows
           cp tmp/x/livekit-server.exe out/
           cp tmp/x/caddy.exe out/
       - name: Comprobar el script de PowerShell
