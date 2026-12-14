@@ -1,0 +1,35 @@
+# Estadísticas para leaders: cada hora mira los highscores de exp y boss points de los mundos de
+# .github/stats/worlds.txt y guarda lo que ha subido cada jugador en la rama "stats" (sin historial, para que no crezca).
+# La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>.json.
+name: stats
+on:
+  schedule:
+    - cron: '25 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-i166ly] # PRUEBA: quitar antes de fusionar
+permissions:
+  contents: write
+concurrency: stats
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - name: Rama stats
+        run: |
+          mkdir data
+          if git ls-remote --exit-code https://github.com/${{ github.repository }} stats; then
+            git clone --depth 1 --branch stats https://github.com/${{ github.repository }} old && cp -r old/days data/ || true
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node code/.github/stats/stats.mjs data
+      - name: Guardar
+        working-directory: data
+        run: |
+          git init -q -b stats && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Stats $(date -u '+%F %H:%M')"
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} stats
