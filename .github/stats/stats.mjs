@@ -42,7 +42,7 @@ async function highscores(world, cat) {
       }
     } catch (e) { bad.push(`${voc} ${e.message}`); }
   }));
-  if (bad.length === VOCS.length) throw new Error(`no data for ${cat}`);
+  if (bad.length === VOCS.length) throw new Error(`no data for ${cat}: ${bad[0]}`);
   if (bad.length) failed.push(`${world} ${cat}: ${bad.join(' ')}`);
   return { list, age };
 }
