@@ -32,13 +32,18 @@ async function get(route) {
 // Las 20 páginas (1000 jugadores) de una categoría, por vocación
 async function highscores(world, cat) {
   const list = []; let age = null;
+  const bad = [];
   await Promise.all(VOCS.map(async (voc) => {
-    for (let page = 1, pages = 1; page <= pages; page++) {
-      const h = (await get(`highscores/${encodeURIComponent(world)}/${cat}/${voc}/${page}`)).highscores;
-      pages = Math.min(20, h.highscore_page?.total_pages || 1); age = h.highscore_age;
-      list.push(...(h.highscore_list || []));
-    }
+    try {
+      for (let page = 1, pages = 1; page <= pages; page++) {
+        const h = (await get(`highscores/${encodeURIComponent(world)}/${cat}/${voc}/${page}`)).highscores;
+        pages = Math.min(20, h.highscore_page?.total_pages || 1); age = h.highscore_age;
+        list.push(...(h.highscore_list || []));
+      }
+    } catch { bad.push(voc); }
   }));
+  if (bad.length === VOCS.length) throw new Error(`no data for ${cat}`);
+  if (bad.length) failed.push(`${world} ${cat}: ${bad.join(' ')}`);
   return { list, age };
 }
 
