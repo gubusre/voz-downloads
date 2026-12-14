@@ -2,13 +2,14 @@
 // points de los mundos de worlds.txt y calcula cuánto ha subido cada jugador hoy, en 7 días y en 30 días.
 // La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>.json y se queda
 // con los miembros de la guild (no pasa por el servidor de voz). Las kills de la war ya las cuenta el servidor.
-// Solo salen los que están en el top 1000 del mundo (lo que enseña Tibia).
+// Solo salen los que están en el top 1000 de su vocación en el mundo (lo que enseña Tibia).
 // Uso: node stats.mjs <carpeta de la rama stats>
 import fs from 'node:fs';
 import path from 'node:path';
 
 const API = 'https://api.tibiadata.com/v4';
 const CATS = ['experience', 'bosspoints'];
+const VOCS = ['knights', 'paladins', 'sorcerers', 'druids', 'monks']; // top 1000 de cada una (con 'all' solo llega a ~nivel 600)
 const KEEP = 31; // días guardados
 
 const dir = process.argv[2];
@@ -28,14 +29,16 @@ async function get(route) {
   }
 }
 
-// Las 20 páginas (1000 jugadores) de una categoría
+// Las 20 páginas (1000 jugadores) de una categoría, por vocación
 async function highscores(world, cat) {
   const list = []; let age = null;
-  for (let page = 1, pages = 1; page <= pages; page++) {
-    const h = (await get(`highscores/${encodeURIComponent(world)}/${cat}/all/${page}`)).highscores;
-    pages = Math.min(20, h.highscore_page?.total_pages || 1); age = h.highscore_age;
-    list.push(...(h.highscore_list || []));
-  }
+  await Promise.all(VOCS.map(async (voc) => {
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const h = (await get(`highscores/${encodeURIComponent(world)}/${cat}/${voc}/${page}`)).highscores;
+      pages = Math.min(20, h.highscore_page?.total_pages || 1); age = h.highscore_age;
+      list.push(...(h.highscore_list || []));
+    }
+  }));
   return { list, age };
 }
 
