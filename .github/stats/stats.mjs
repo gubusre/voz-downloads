@@ -24,7 +24,7 @@ async function get(route) {
     try {
       const r = await fetch(`${API}/${route}`, { signal: AbortSignal.timeout(20e3) });
       if (r.ok) return await r.json();
-      throw new Error(`TibiaData ${r.status}`);
+      throw new Error(`TibiaData ${r.status} ${(await r.text()).slice(0, 200)}`);
     } catch (e) { if (i >= 2) throw e; await new Promise((ok) => setTimeout(ok, 5e3)); }
   }
 }
@@ -40,7 +40,7 @@ async function highscores(world, cat) {
         pages = Math.min(20, h.highscore_page?.total_pages || 1); age = h.highscore_age;
         list.push(...(h.highscore_list || []));
       }
-    } catch { bad.push(voc); }
+    } catch (e) { bad.push(`${voc} ${e.message}`); }
   }));
   if (bad.length === VOCS.length) throw new Error(`no data for ${cat}`);
   if (bad.length) failed.push(`${world} ${cat}: ${bad.join(' ')}`);
