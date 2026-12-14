@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir data
           if git ls-remote --exit-code https://github.com/${{ github.repository }} stats; then
-            git clone --depth 1 --branch stats https://github.com/${{ github.repository }} old && cp -r old/days data/ || true
+            git clone --depth 1 --branch stats https://github.com/${{ github.repository }} old && cp -r old/days old/guilds data/ 2>/dev/null || true
           fi
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
