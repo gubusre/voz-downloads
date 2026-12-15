@@ -1,6 +1,6 @@
 # Estadísticas para leaders: cada hora mira los highscores de exp y boss points de los mundos de
 # .github/stats/worlds.txt y guarda lo que ha subido cada jugador en la rama "stats" (sin historial, para que no crezca).
-# La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>.json.
+# La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>/<Guild>.json.
 name: stats
 on:
   schedule:

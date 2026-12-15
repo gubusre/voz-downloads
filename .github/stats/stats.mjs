@@ -3,8 +3,8 @@
 // TibiaData solo da el top 1000 del mundo (sin filtrar por vocación: llega a nivel ~450-750), así que una vez al
 // día también mira los niveles de todos los miembros de todas las guilds del mundo: a los que no salen en el top
 // la exp se les calcula por la subida de nivel (aproximada, marcada como tal).
-// La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>.json y se queda
-// con los miembros de la guild (no pasa por el servidor de voz). Las kills de la war ya las cuenta el servidor.
+// La app lo lee de https://raw.githubusercontent.com/gubusre/voz-downloads/stats/worlds/<Mundo>/<Guild>.json
+// (no pasa por el servidor de voz). Las kills de la war ya las cuenta el servidor.
 // Uso: node stats.mjs <carpeta de la rama stats>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -94,18 +94,22 @@ for (const w of worlds) {
       const x = d >= dayMinus(n - 1) && days[d][name];
       if (!x) continue;
       if (v != null && x[k] != null) return [v - x[k], 0];
-      if (k === 0 && x[2] != null) return [expAt(l) - expAt(x[2]), 1]; // fuera del top: por nivel
+      if (k === 0 && x[2] != null) return [n === 1 ? null : expAt(l) - expAt(x[2]), 1]; // fuera del top: por nivel (del día anterior)
     }
     return [null, 0];
   };
-  // players: [nombre, nivel, vocación, guild, exp, exp hoy, 7 días, 30 días, boss points, hoy, 7 días, 30 días,
-  // 1 si la exp es aproximada (por nivel)]
-  const players = [...now.keys()].map((n) => {
-    const [l, v, g, e, b] = now.get(n);
+  // Un archivo por guild (la app solo baja el de la suya): worlds/<Mundo>/<Guild>.json con players:
+  // [nombre, nivel, vocación, exp, exp hoy, 7 días, 30 días, boss points, hoy, 7 días, 30 días, 1 si la exp es aproximada]
+  const byGuild = {};
+  for (const [n, [l, v, g, e, b]] of now) {
+    if (!g) continue; // sin guild no le busca nadie
     const ex = [1, 7, 30].map((d) => since(n, 0, d)); const bs = [1, 7, 30].map((d) => since(n, 1, d)[0]);
-    return [n, l, v, g, e, ...ex.map((x) => x[0]), b, ...bs, ex.some((x) => x[1]) ? 1 : 0];
-  });
-  fs.writeFileSync(path.join(dir, 'worlds', `${w}.json`), JSON.stringify({ updated: new Date().toISOString(), day: today, since: sorted[0], age: { experience: exp.age, bosspoints: bp.age }, players }));
+    (byGuild[g] ||= []).push([n, l, v, e, ...ex.map((x) => x[0]), b, ...bs, ex.some((x) => x[1]) ? 1 : 0]);
+  }
+  const out = path.join(dir, 'worlds', w);
+  fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const info = { updated: new Date().toISOString(), day: today, since: sorted[0], age: { experience: exp.age, bosspoints: bp.age } };
+  for (const [g, players] of Object.entries(byGuild)) fs.writeFileSync(path.join(out, `${g}.json`), JSON.stringify({ ...info, guild: g, players }));
 }
 console.log(`${worlds.length} worlds (${today}). Failed: ${failed.join(', ') || 'none'}`);
 if (failed.length === worlds.length) process.exit(1);
