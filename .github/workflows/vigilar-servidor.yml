@@ -1,0 +1,37 @@
+# Cada 10 minutos mira si el servidor de Voz contesta. Si no contesta, abre un issue "Server down" (te llega un email
+# de GitHub); cuando vuelve, lo cierra (otro email). La dirección NO sale en ningún sitio (este repo es público):
+# va en el secreto VOZ_URLS (Settings → Secrets and variables → Actions), una o varias separadas por espacios,
+# p. ej. "https://nombre.duckdns.org https://...ts.net" (vale con que conteste una: directo o túnel).
+# Sin el secreto no hace nada.
+name: vigilar-servidor
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency: vigilar-servidor
+jobs:
+  mirar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          VOZ_URLS: ${{ secrets.VOZ_URLS }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$VOZ_URLS" ]; then echo "Falta el secreto VOZ_URLS: no miro nada"; exit 0; fi
+          ok=0
+          for i in 1 2 3; do # 3 intentos en 1 minuto, para no avisar por un corte de segundos
+            for u in $VOZ_URLS; do curl -fsS --max-time 15 -o /dev/null "${u%/}/health" 2>/dev/null && ok=1 && break; done
+            [ $ok = 1 ] && break; sleep 20
+          done
+          abierto=$(gh issue list --state open --search 'in:title "Server down"' --json number --jq '.[0].number // empty')
+          if [ $ok = 1 ]; then
+            echo "El servidor contesta"
+            [ -n "$abierto" ] && gh issue close "$abierto" --comment "✅ The server answers again ($(date -u '+%Y-%m-%d %H:%M') UTC)."
+          else
+            echo "El servidor NO contesta"
+            [ -z "$abierto" ] && gh issue create --title "Server down" --body "⚠️ The Voz server has not answered for 1 minute ($(date -u '+%Y-%m-%d %H:%M') UTC). Check the PC: is it on, with internet, and is the server window open? This issue closes by itself when it answers again."
+          fi
+          exit 0
