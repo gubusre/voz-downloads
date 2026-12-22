@@ -28,7 +28,7 @@ jobs:
           node --test test/*.test.js # pruebas de entrada, invitación y respawns: si fallan, no se publica
           BUILD="$(date -u '+%Y-%m-%d %H:%M') $(git rev-parse --short HEAD)"
           echo "$BUILD" > ../out/build.txt
-          bun build --compile --target=bun-windows-x64 server.js --define "process.env.VOZ_BUILD=\"$BUILD\"" --outfile ../out/voz-server.exe
+          bun build --compile --minify --target=bun-windows-x64 server.js --define "process.env.VOZ_BUILD=\"$BUILD\"" --outfile ../out/voz-server.exe
       - name: Descargar LiveKit y Caddy para Windows
         env:
           GH_TOKEN: ${{ github.token }}
