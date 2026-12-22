@@ -76,22 +76,24 @@ for (const w of worlds) {
   const top = (p) => now.get(p.name) || now.set(p.name, [p.level, p.vocation, null, null, null]).get(p.name);
   for (const p of exp.list) { const x = top(p); x[0] = p.level; x[1] = p.vocation; x[3] = p.value; }
   for (const p of bp.list) top(p)[4] = p.value;
-  // days: día -> nombre -> [exp, boss points, nivel] la primera vez que se le vio ese día (punto de partida)
+  // days: día -> nombre -> [exp, boss points, nivel] la última vez que se le vio ese día (cómo acabó el día)
   const file = path.join(dir, 'days', `${w}.json`);
   const days = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const base = (days[today] ||= {});
   for (const [n, [l, , , e, b]] of now) {
-    const x = (base[n] ||= [e, b, l]);
-    if (x[0] == null) x[0] = e; if (x[1] == null) x[1] = b; if (x[2] == null) x[2] = l; // entró hoy en un top
+    const x = base[n];
+    base[n] = [e ?? x?.[0] ?? null, b ?? x?.[1] ?? null, l ?? x?.[2] ?? null]; // si sale del top, se queda lo último visto
   }
   for (const d of Object.keys(days)) if (d < dayMinus(KEEP - 1)) delete days[d];
   fs.writeFileSync(file, JSON.stringify(days));
-  // Subida desde el primer día guardado dentro de los últimos n días: [cuánto, aproximada]
+  // Subida desde cómo acabó el día de hace n días (o el siguiente guardado, sin contar hoy): [cuánto, aproximada].
+  // "Hoy" se compara con el final de ayer: GitHub solo lo lanza unas pocas veces al día y, comparando con la
+  // primera vez de hoy, salía siempre 0.
   const sorted = Object.keys(days).sort();
   const since = (name, k, n) => {
     const [l, , , e, b] = now.get(name); const v = k === 0 ? e : b;
     for (const d of sorted) {
-      const x = d >= dayMinus(n - 1) && days[d][name];
+      const x = d >= dayMinus(n) && d < today && days[d][name];
       if (!x) continue;
       if (v != null && x[k] != null) return [v - x[k], 0];
       if (k === 0 && x[2] != null) return [n === 1 ? null : expAt(l) - expAt(x[2]), 1]; // fuera del top: por nivel (del día anterior)
