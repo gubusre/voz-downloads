@@ -1,0 +1,75 @@
+# Prueba: cuánta memoria y procesador gasta la voz en Rust comparada con la de la app, en una llamada de verdad
+# en Windows. Se lanza al cambiar algo de voz-nativa/ en una rama. Resultado: al final del registro y en el resumen.
+name: voz-nativa
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['voz-nativa/**', '.github/workflows/voz-nativa.yml']
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: aqui, persist-credentials: false }
+      - name: Altavoz y micro virtuales (VB-CABLE)
+        shell: powershell
+        run: |
+          Start-Service audiosrv
+          Invoke-WebRequest -UseBasicParsing https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip -OutFile vb.zip
+          Expand-Archive vb.zip vb
+          # Se acepta el fabricante del controlador para que se instale sin preguntar
+          Get-ChildItem vb -Filter *.cat | ForEach-Object { (Get-AuthenticodeSignature $_.FullName).SignerCertificate } | Where-Object { $_ } | Sort-Object Thumbprint -Unique | ForEach-Object {
+            $st = New-Object Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'; $st.Open('ReadWrite'); $st.Add($_); $st.Close(); $_.Subject }
+          $p = Start-Process vb\VBCABLE_Setup_x64.exe -ArgumentList '-i', '-h' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); 'El instalador no terminó solo' }
+          Start-Sleep 5
+          Restart-Service audiosrv -Force
+          $d = Get-CimInstance Win32_SoundDevice; $d | Format-Table Name, Status
+          if (-not $d) { throw 'Sin sonido' }
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+          path: voz
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            voz/client/src-tauri
+            voz/pruebas/voz-nativa
+          cache-on-failure: true
+      - name: Compilar la app y la prueba en Rust
+        working-directory: voz
+        shell: pwsh
+        run: |
+          Copy-Item ../aqui/voz-nativa/tokens.mjs server/; Copy-Item ../aqui/voz-nativa/cdp.cjs client/
+          Push-Location server; npm ci --no-audit --no-fund; Pop-Location
+          Push-Location client
+          npm ci --no-audit --no-fund; npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          # Solo en esta prueba: servidor de este PC, puerto para mirar dentro y permiso de micro sin preguntar
+          (Get-Content src/main.js -Raw).Replace("'https://voz-tibia.duckdns.org'", "'http://127.0.0.1:3000'") | Set-Content -NoNewline src/main.js
+          $w = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
+          $w | Add-Member -Force additionalBrowserArgs '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222 --use-fake-ui-for-media-stream'
+          @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
+          npx tauri build --no-bundle --config cfg.json
+          if ($LASTEXITCODE) { throw 'La app no compila' }
+          Pop-Location
+          Set-Location pruebas/voz-nativa
+          cargo build --release --features ventana,tauri/custom-protocol
+          if ($LASTEXITCODE) { throw 'La prueba no compila' }
+      - name: LiveKit
+        working-directory: voz
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download -R livekit/livekit --pattern '*windows_amd64.zip' -D tmp && 7z x -y -bd tmp/*.zip -olk > /dev/null && ls lk
+      - name: Medir
+        working-directory: voz
+        shell: powershell
+        run: ../aqui/voz-nativa/medir.ps1
