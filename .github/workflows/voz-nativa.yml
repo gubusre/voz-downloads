@@ -50,7 +50,7 @@ jobs:
         with:
           workspaces: |
             voz/client/src-tauri
-            gente/pruebas/voz-nativa
+            gente/pruebas/voz-nativa -> D:/g
           cache-on-failure: true
       - name: Compilar la app y la prueba en Rust
         working-directory: voz
@@ -71,6 +71,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'La app no compila' }
           Pop-Location
           Set-Location ../gente/pruebas/voz-nativa
+          $env:CARGO_TARGET_DIR = 'D:\g' # con la ruta normal, los archivos de WebRTC pasan de 260 letras y no compila
           cargo build --release --bin gente
           if ($LASTEXITCODE) { throw 'La prueba no compila' }
       - name: LiveKit

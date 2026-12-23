@@ -63,7 +63,7 @@ try {
     $script:canal = node client\cdp.cjs entrar $modo; if ($LASTEXITCODE) { throw "La app no entra: $canal" }
     "Canal: $canal"
     $tk = @(node server\tokens.mjs $canal 5)
-    $g = Fondo '..\gente\pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') "gente-$modo"
+    $g = Fondo 'D:\g\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') "gente-$modo"
     Medir "$modo, ventana abierta, escuchando" $app.Id
     node client\cdp.cjs estado
     $h = (Get-Process -Id $app.Id).MainWindowHandle; [Win]::ShowWindow($h, 6) | Out-Null
@@ -84,7 +84,7 @@ try {
       Stop-Process -Id $g.Id, $lk.Id -Force; Start-Sleep 6; $lk = LiveKit
       $dentro = $false; foreach ($i in 1..60) { Start-Sleep 2; if ((Sala 'gente') -match 'jefe') { $dentro = $true; break } }
       Bien "dormida: vuelve sola al canal tras un corte ($($i * 2) s)" $dentro
-      $g = Fondo '..\gente\pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') 'gente-rust2'
+      $g = Fondo 'D:\g\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') 'gente-rust2'
       Start-Sleep 30
       [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 3
       $e = node client\cdp.cjs estado; $e
