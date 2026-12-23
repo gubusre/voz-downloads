@@ -74,6 +74,7 @@ jobs:
       - name: Medir
         working-directory: voz
         shell: powershell
+        env: { MODOS: rust } # vacío = compara con la voz de siempre
         run: ../aqui/voz-nativa/app.ps1
       - uses: actions/upload-artifact@v4
         if: always()

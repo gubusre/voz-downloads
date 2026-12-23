@@ -56,7 +56,7 @@ try {
   $vs = Fondo 'node' "`"$PWD\server\server.js`"" 'voz-server'
   Start-Sleep 6
 
-  foreach ($modo in 'normal', 'rust') {
+  foreach ($modo in $(if ($env:MODOS) { $env:MODOS -split ',' } else { 'normal', 'rust' })) {
     "`n######## $modo"
     $app = Start-Process client\src-tauri\target\release\voz.exe -PassThru
     Start-Sleep 12
@@ -94,7 +94,7 @@ try {
       $v = node client\cdp.cjs volumen; $v; $v = $v | ConvertFrom-Json
       Bien 'se oye a la gente' ($v.normal -gt -50)
       Bien 'volumen de una persona a cero' ($v.cero -lt -80)
-      Bien 'baja a los demás cuando habla alguien con prioridad' ($v.prioridad -lt $v.normal - 1)
+      Bien 'baja a los demás cuando habla alguien con prioridad' ($v.conPrioridad -gt $v.sinPrioridad + 30) # % del tiempo en silencio
       Bien 'suenan los pitidos' ($v.sirena -gt -50)
       Bien 'ensordecer' ($v.sordo -lt -80)
       node client\cdp.cjs foto "$work\ajustes.png"

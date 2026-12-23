@@ -21,7 +21,10 @@ const { chromium } = require('playwright-core');
       const pon = (conf) => inv('voz_set', { conf: { kbps: 24, ...conf } });
       const r = {};
       await pon({}); r.normal = await mide();
-      await pon({ prio: ['prueba1'], duck: 0 }); r.prioridad = await mide();
+      // prueba1 a cero y con prioridad: mientras habla, prueba2 se baja a cero, así que tiene que haber ratos en silencio total
+      const callado = async () => { await espera(1000); let n = 0; for (let i = 0; i < 160; i++) { n += await inv('voz_level') < -80; await espera(50); } return Math.round(n / 1.6); };
+      await pon({ volumes: { prueba1: 0 }, duck: 0 }); r.sinPrioridad = await callado();
+      await pon({ volumes: { prueba1: 0 }, duck: 0, prio: ['prueba1'] }); r.conPrioridad = await callado();
       await pon({ volumes: { prueba1: 0, prueba2: 0 } }); r.cero = await mide();
       await inv('voz_sound', { notes: null }); r.sirena = await mide(); await espera(4000);
       await pon({ deaf: true }); r.sordo = await mide();
