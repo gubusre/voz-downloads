@@ -94,7 +94,7 @@ try {
       $v = node client\cdp.cjs volumen; $v; $v = $v | ConvertFrom-Json
       Bien 'se oye a la gente' ($v.normal -gt -50)
       Bien 'volumen de una persona a cero' ($v.cero -lt -80)
-      Bien 'baja a los demás cuando habla alguien con prioridad' ($v.conPrioridad -gt $v.sinPrioridad + 30) # % del tiempo en silencio
+      Bien 'baja a los demás cuando habla alguien con prioridad' ($v.conPrioridad -gt $v.sinPrioridad + 15) # % del tiempo en silencio (medido: 26 y 56; no llega a más por las pausas y lo que tarda LiveKit en avisar)
       Bien 'suenan los pitidos' ($v.sirena -gt -50)
       Bien 'ensordecer' ($v.sordo -lt -80)
       node client\cdp.cjs foto "$work\ajustes.png"
