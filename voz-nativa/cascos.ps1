@@ -27,5 +27,5 @@ Get-Content auto.err.log -Tail 15
 Get-Content "$env:TEMP\voz-prueba-livekit.log" -ErrorAction SilentlyContinue | Select-String 'ERROR|WARN' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(250, $_.Line.Length)) } | Select-Object -Last 8
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 4
 "Quedan abiertos: $((Get-Process livekit-server, voz-prueba -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
-if (-not (Select-String -Quiet -Path auto.log -Pattern '^FIN')) { throw 'La prueba no ha llegado al final' }
+if (-not (Select-String -Quiet -Path auto.log -Pattern '^FIN') -or (Select-String -Quiet -Path auto.log -Pattern 'FALLO')) { throw 'La prueba no ha llegado al final' }
 Get-ChildItem $out | Format-Table Name, Length
