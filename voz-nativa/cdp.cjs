@@ -14,6 +14,6 @@ const { chromium } = require('playwright-core');
     await p.waitForTimeout(4000);
     const s = await p.evaluate(async () => (await (await fetch('http://127.0.0.1:7880/')).text(), document.querySelector('#channels .here').textContent));
     console.log(s.match(/Channel \d+|Lobby/)[0].toLowerCase().replace(' ', '-'));
-  } else console.log('app:', await p.evaluate(() => JSON.stringify({ aqui: document.querySelector('#channels .here')?.parentElement?.innerText?.slice(0, 200), audios: document.querySelectorAll('audio').length, estado: document.querySelector('#status').textContent })));
+  } else console.log('app:', await p.evaluate(() => JSON.stringify({ aqui: document.querySelector('#channels .here')?.parentElement?.innerText?.slice(0, 200), mic: [...document.querySelectorAll('.log div, .log p, #log *')].map((x) => x.textContent).filter((t) => /mic/i.test(t)).slice(0, 5), audios: document.querySelectorAll('audio').length, estado: document.querySelector('#status').textContent })));
   process.exit(0);
 })().catch((e) => { console.log(String(e)); process.exit(1); });

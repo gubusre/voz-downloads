@@ -33,6 +33,11 @@ function Medir($caso, $id) {
 function Fondo($exe, $arg, $log) { Start-Process $exe -ArgumentList $arg -PassThru -WorkingDirectory $work -RedirectStandardOutput "$work\$log.log" -RedirectStandardError "$work\$log.err.log" }
 
 try {
+  # Windows Server trae el micro prohibido para los programas (en un PC normal viene permitido)
+  foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in 'microphone', 'microphone\NonPackaged') {
+    $c = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+    if (-not (Test-Path $c)) { New-Item -Force $c | Out-Null }
+    "$c antes: $((Get-ItemProperty $c).Value)"; Set-ItemProperty $c Value Allow } }
   # Voz de prueba (48 kHz mono) y sonando por el altavoz virtual, que es también el micro
   Add-Type -AssemblyName System.Speech
   $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
@@ -63,6 +68,7 @@ try {
   Medir 'App, minimizada, escuchando' $app.Id
   [Win]::keybd_event(0xA3, 0, 1, [UIntPtr]::Zero) # PTT (Ctrl derecho) pulsado
   Medir 'App, minimizada, hablando' $app.Id
+  "Hablando la app:"; Get-Content "$work\gente-app.log" -Tail 3
   [Win]::keybd_event(0xA3, 0, 3, [UIntPtr]::Zero)
   node client\cdp.cjs estado
   Stop-Process -Id (Arbol $app.Id) -Force -ErrorAction SilentlyContinue; Stop-Process -Id $g1.Id -Force
@@ -81,7 +87,7 @@ try {
   Medir 'Rust, ventana abierta otra vez, hablando' $nat.Id
   "voz.exe: $([math]::Round((Get-Item client\src-tauri\target\release\voz.exe).Length / 1MB, 1)) MB, nativa.exe: $([math]::Round((Get-Item $rel\nativa.exe).Length / 1MB, 1)) MB"
 } finally {
-  foreach ($f in 'gente-app', 'gente-rust', 'nativa') { foreach ($x in '.log', '.err.log') { if (Test-Path "$work\$f$x") { "=== $f$x"; Get-Content "$work\$f$x" -TotalCount 14; '...'; Get-Content "$work\$f$x" -Tail 24 } } }
+  foreach ($f in 'gente-app', 'gente-rust', 'nativa') { foreach ($x in '.log', '.err.log') { if (Test-Path "$work\$f$x") { "=== $f$x"; Get-Content "$work\$f$x" -TotalCount 9; '...'; Get-Content "$work\$f$x" -Tail 14 } } }
   foreach ($f in 'livekit', 'voz-server.err') { if (Test-Path "$work\$f.log") { "=== $f"; Get-Content "$work\$f.log" | Select-String -Pattern 'error|warn' | Select-Object -Last 8 } }
   $tabla -join "`n" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
 }
