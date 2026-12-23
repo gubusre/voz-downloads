@@ -38,6 +38,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libxtst-dev libssl-dev
       - run: npm ci
         working-directory: client
+      # Video player: the app downloads it from the Release "eclipse" the first time someone opens a video
+      - if: matrix.name == 'windows'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          shopt -s nullglob
+          for z in client/eclipse/*.zip; do
+            gh release view eclipse > /dev/null 2>&1 || gh release create eclipse --prerelease --latest=false --title 'Eclipse (video player)' --notes 'Video player for the Voz app on Windows. The app downloads it by itself.'
+            gh release view eclipse --json assets --jq '.assets[].name' | grep -qx "$(basename "$z")" || gh release upload eclipse "$z"
+          done
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
