@@ -57,6 +57,8 @@ jobs:
           (Get-Content src/main.js -Raw).Replace("'https://voz-tibia.duckdns.org'", "'http://127.0.0.1:3000'") | Set-Content -NoNewline src/main.js
           $w = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
           $w | Add-Member -Force additionalBrowserArgs '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222 --use-fake-ui-for-media-stream'
+          # Todas las ventanas de un programa tienen que llevar los mismos argumentos: también la de los avisos
+          (Get-Content src-tauri/src/main.rs -Raw).Replace('.focusable(false)', ".focusable(false).additional_browser_args(`"$($w.additionalBrowserArgs)`")") | Set-Content -NoNewline src-tauri/src/main.rs
           @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
           npx tauri build --no-bundle --config cfg.json
           if ($LASTEXITCODE) { throw 'La app no compila' }

@@ -75,9 +75,10 @@ try {
     Get-Content "$work\gente-$modo.log" -Tail 3
     Ptt $false; Start-Sleep 2
     Bien "$modo al soltar la tecla se silencia" ((Sala 'mic') -eq 'silenciado')
+    Sala 'poke'; $av = $false
+    foreach ($i in 1..8) { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json).Content -match 'notif\.html') { $av = $true; break }; Start-Sleep -Milliseconds 500 }
+    Bien "$modo minimizada: sale el aviso de un poke" $av
     if ($modo -eq 'rust') {
-      Sala 'poke'; Start-Sleep 2
-      $av = (Invoke-RestMethod http://127.0.0.1:9222/json | Where-Object { $_.url -like '*notif.html*' }); Bien 'dormida: sale el aviso de un poke' ([bool]$av)
       Start-Sleep 25
       # Se cae LiveKit y vuelve: tiene que entrar sola
       Stop-Process -Id $g.Id, $lk.Id -Force; Start-Sleep 6; $lk = LiveKit
@@ -88,6 +89,14 @@ try {
       [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 3
       $e = node client\cdp.cjs estado; $e
       Bien 'al volver a verse, la lista de gente está al día' (@(1..5 | Where-Object { $e -match "prueba$_" }).Count -eq 5)
+      # Sin la otra voz, el micro virtual solo oye lo que saca la app: sirve para medir los volúmenes
+      Stop-Process -Id $son.Id -Force; Start-Sleep 2
+      $v = node client\cdp.cjs volumen; $v; $v = $v | ConvertFrom-Json
+      Bien 'se oye a la gente' ($v.normal -gt -50)
+      Bien 'volumen de una persona a cero' ($v.cero -lt -80)
+      Bien 'baja a los demás cuando habla alguien con prioridad' ($v.prioridad -lt $v.normal - 1)
+      Bien 'suenan los pitidos' ($v.sirena -gt -50)
+      Bien 'ensordecer' ($v.sordo -lt -80)
       node client\cdp.cjs foto "$work\ajustes.png"
     }
     Stop-Process -Id (Arbol $app.Id) -Force -ErrorAction SilentlyContinue; Stop-Process -Id $g.Id -Force

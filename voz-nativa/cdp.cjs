@@ -14,6 +14,19 @@ const { chromium } = require('playwright-core');
     await p.waitForTimeout(4000);
     const s = await p.evaluate(async () => (await (await fetch('http://127.0.0.1:7880/')).text(), document.querySelector('#channels .here').textContent));
     console.log(s.match(/Channel \d+|Lobby/)[0].toLowerCase().replace(' ', '-'));
+  } else if (process.argv[2] === 'volumen') { // dB medios que oye el micro (el altavoz virtual) con cada ajuste
+    console.log(JSON.stringify(await p.evaluate(async () => {
+      const inv = window.__TAURI__.core.invoke, espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const mide = async () => { await espera(1000); let s = 0; for (let i = 0; i < 80; i++) { s += 10 ** (await inv('voz_level') / 10); await espera(50); } return Math.round(10 * Math.log10(s / 80)); };
+      const pon = (conf) => inv('voz_set', { conf: { kbps: 24, ...conf } });
+      const r = {};
+      await pon({}); r.normal = await mide();
+      await pon({ prio: ['prueba1'], duck: 0 }); r.prioridad = await mide();
+      await pon({ volumes: { prueba1: 0, prueba2: 0 } }); r.cero = await mide();
+      await inv('voz_sound', { notes: null }); r.sirena = await mide(); await espera(4000);
+      await pon({ deaf: true }); r.sordo = await mide();
+      return r;
+    })));
   } else if (process.argv[2] === 'foto') { // Ajustes → Advanced, y la lista de micros de Rust
     await p.click('#btnSettings'); await p.waitForTimeout(1500);
     console.log('micros:', await p.evaluate(() => [...document.querySelectorAll('#micSelect option, #speakerSelect option')].map((o) => o.value + '=' + o.textContent).join(' | ') + ' · nivel ' + document.querySelector('#vadMeter').value));
