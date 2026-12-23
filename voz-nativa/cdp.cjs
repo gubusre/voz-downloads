@@ -5,7 +5,7 @@ const { chromium } = require('playwright-core');
   const p = b.contexts()[0].pages()[0];
   if (process.argv[2] === 'entrar') {
     // PTT con Ctrl derecho y el resto como viene de fábrica (con la reducción de ruido fuerte)
-    await p.evaluate(() => { localStorage.settings = JSON.stringify({ setup: true }); localStorage.huntsAsked = 'true'; });
+    await p.evaluate((rustVoice) => { localStorage.settings = JSON.stringify({ setup: true, rustVoice }); localStorage.huntsAsked = 'true'; }, process.argv[3] === 'rust');
     await p.reload(); await p.waitForTimeout(2000);
     await p.click('#creatorLogin');
     await p.fill('dialog.ask input[name=password]', 'creador-pruebas-1234567890');
@@ -14,6 +14,10 @@ const { chromium } = require('playwright-core');
     await p.waitForTimeout(4000);
     const s = await p.evaluate(async () => (await (await fetch('http://127.0.0.1:7880/')).text(), document.querySelector('#channels .here').textContent));
     console.log(s.match(/Channel \d+|Lobby/)[0].toLowerCase().replace(' ', '-'));
-  } else console.log('app:', await p.evaluate(() => JSON.stringify({ aqui: document.querySelector('#channels .here')?.parentElement?.innerText?.slice(0, 200), mic: [...document.querySelectorAll('.log div, .log p, #log *')].map((x) => x.textContent).filter((t) => /mic/i.test(t)).slice(0, 5), audios: document.querySelectorAll('audio').length, estado: document.querySelector('#status').textContent })));
+  } else if (process.argv[2] === 'foto') { // Ajustes → Advanced, y la lista de micros de Rust
+    await p.click('#btnSettings'); await p.waitForTimeout(1500);
+    console.log('micros:', await p.evaluate(() => [...document.querySelectorAll('#micSelect option, #speakerSelect option')].map((o) => o.value + '=' + o.textContent).join(' | ') + ' · nivel ' + document.querySelector('#vadMeter').value));
+    await p.click('#settingsTabs [data-tab=advanced]'); await p.screenshot({ path: process.argv[3] });
+  } else console.log('app:', await p.evaluate(() => JSON.stringify({ aqui: document.querySelector('#channels .here')?.parentElement?.innerText?.slice(0, 400), mic: [...document.querySelectorAll('.log div, .log p, #log *')].map((x) => x.textContent).filter((t) => /mic/i.test(t)).slice(0, 5), audios: document.querySelectorAll('audio').length, estado: document.querySelector('#status').textContent })));
   process.exit(0);
 })().catch((e) => { console.log(String(e)); process.exit(1); });

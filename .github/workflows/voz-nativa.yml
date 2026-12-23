@@ -1,4 +1,4 @@
-# Prueba: cuánta memoria y procesador gasta la voz en Rust comparada con la de la app, en una llamada de verdad
+# Prueba: la app con la voz de siempre y con la voz en Rust: cuánto gasta y si funciona minimizada, en una llamada de verdad
 # en Windows. Se lanza al cambiar algo de voz-nativa/ en una rama. Resultado: al final del registro y en el resumen.
 name: voz-nativa
 on:
@@ -42,26 +42,37 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: |
+            voz/client/src-tauri
             voz/pruebas/voz-nativa
           cache-on-failure: true
-      - name: Compilar la prueba
-        working-directory: voz/pruebas/voz-nativa
+      - name: Compilar la app y la prueba en Rust
+        working-directory: voz
         shell: pwsh
         run: |
-          Push-Location ../../client; npm ci --no-audit --no-fund; Pop-Location
-          node ui/build.cjs
-          cargo build --release --features ventana,tauri/custom-protocol --bin voz-prueba
+          Copy-Item ../aqui/voz-nativa/tokens.mjs, ../aqui/voz-nativa/sala.mjs server/; Copy-Item ../aqui/voz-nativa/cdp.cjs client/
+          Push-Location server; npm ci --no-audit --no-fund; Pop-Location
+          Push-Location client
+          npm ci --no-audit --no-fund; npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          # Solo en esta prueba: servidor de este PC, puerto para mirar dentro y permiso de micro sin preguntar
+          (Get-Content src/main.js -Raw).Replace("'https://voz-tibia.duckdns.org'", "'http://127.0.0.1:3000'") | Set-Content -NoNewline src/main.js
+          $w = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
+          $w | Add-Member -Force additionalBrowserArgs '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222 --use-fake-ui-for-media-stream'
+          @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
+          npx tauri build --no-bundle --config cfg.json
+          if ($LASTEXITCODE) { throw 'La app no compila' }
+          Pop-Location
+          Set-Location pruebas/voz-nativa
+          cargo build --release --bin gente
           if ($LASTEXITCODE) { throw 'La prueba no compila' }
       - name: LiveKit
         working-directory: voz
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh release download -R livekit/livekit --pattern '*windows_amd64.zip' -D tmp && 7z x -y -bd tmp/*.zip -olk > /dev/null && ls lk
-      # medir.ps1 y voz.ps1 son las medidas del 2026-12-23 (memoria, procesador y volumen); aquí, la prueba con cascos
-      - name: Preparar la prueba con cascos y ejecutarla sola
+      - name: Medir
         working-directory: voz
         shell: powershell
-        run: ../aqui/voz-nativa/cascos.ps1
+        run: ../aqui/voz-nativa/app.ps1
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: voz-prueba-cascos, path: voz/cascos, retention-days: 5 }
+        with: { name: medidas, path: voz/medir/*.png, retention-days: 5 }
