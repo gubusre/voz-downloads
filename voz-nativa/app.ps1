@@ -63,7 +63,7 @@ try {
     $script:canal = node client\cdp.cjs entrar $modo; if ($LASTEXITCODE) { throw "La app no entra: $canal" }
     "Canal: $canal"
     $tk = @(node server\tokens.mjs $canal 5)
-    $g = Fondo 'pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') "gente-$modo"
+    $g = Fondo '..\gente\pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') "gente-$modo"
     Medir "$modo, ventana abierta, escuchando" $app.Id
     node client\cdp.cjs estado
     $h = (Get-Process -Id $app.Id).MainWindowHandle; [Win]::ShowWindow($h, 6) | Out-Null
@@ -84,7 +84,7 @@ try {
       Stop-Process -Id $g.Id, $lk.Id -Force; Start-Sleep 6; $lk = LiveKit
       $dentro = $false; foreach ($i in 1..60) { Start-Sleep 2; if ((Sala 'gente') -match 'jefe') { $dentro = $true; break } }
       Bien "dormida: vuelve sola al canal tras un corte ($($i * 2) s)" $dentro
-      $g = Fondo 'pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') 'gente-rust2'
+      $g = Fondo '..\gente\pruebas\voz-nativa\target\release\gente.exe' (@('ws://127.0.0.1:7880', "`"$work\voz.wav`"", '2') + $tk -join ' ') 'gente-rust2'
       Start-Sleep 30
       [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 3
       $e = node client\cdp.cjs estado; $e
@@ -97,6 +97,10 @@ try {
       Bien 'baja a los demás cuando habla alguien con prioridad' ($v.conPrioridad -gt $v.sinPrioridad + 15) # % del tiempo en silencio (medido: 26 y 56; no llega a más por las pausas y lo que tarda LiveKit en avisar)
       Bien 'suenan los pitidos' ($v.sirena -gt -50)
       Bien 'ensordecer' ($v.sordo -lt -80)
+      node client\cdp.cjs ajuste modo vad; Start-Sleep 3
+      Bien 'activación por voz: el micro queda abierto' ((Sala 'mic') -eq 'abierto')
+      node client\cdp.cjs ajuste rust no; Start-Sleep 8
+      Bien 'al apagarla en Ajustes sigue en el canal con la voz de antes' ((Sala 'gente') -match 'jefe' -and (node client\cdp.cjs estado) -match '"audios":2')
       node client\cdp.cjs foto "$work\ajustes.png"
     }
     Stop-Process -Id (Arbol $app.Id) -Force -ErrorAction SilentlyContinue; Stop-Process -Id $g.Id -Force

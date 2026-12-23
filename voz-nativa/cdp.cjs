@@ -30,6 +30,11 @@ const { chromium } = require('playwright-core');
       await pon({ deaf: true }); r.sordo = await mide();
       return r;
     })));
+  } else if (process.argv[2] === 'ajuste') { // ajuste modo vad | ajuste rust no
+    await p.click('#btnSettings'); await p.waitForTimeout(1000);
+    if (process.argv[3] === 'modo') await p.selectOption('#settingsForm [name=mode]', process.argv[4]);
+    else { await p.click('#settingsTabs [data-tab=advanced]'); await p.click('#rustRow input'); }
+    await p.click('#settingsForm button.primary');
   } else if (process.argv[2] === 'foto') { // Ajustes → Advanced, y la lista de micros de Rust
     await p.click('#btnSettings'); await p.waitForTimeout(1500);
     console.log('micros:', await p.evaluate(() => [...document.querySelectorAll('#micSelect option, #speakerSelect option')].map((o) => o.value + '=' + o.textContent).join(' | ') + ' · nivel ' + document.querySelector('#vadMeter').value));
