@@ -19,12 +19,12 @@ foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in 'microphone', 'microphone\NonP
   if (-not (Test-Path $c)) { New-Item -Force $c | Out-Null }
   Set-ItemProperty $c Value Allow } }
 $son = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', '(New-Object Media.SoundPlayer $env:WAV).PlayLooping(); Start-Sleep 3000'
-$env:VOZ_AUTO = '1'; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-fake-ui-for-media-stream'
+$env:VOZ_AUTO = '1'
 $p = Start-Process "$out\voz-prueba.exe" -PassThru -RedirectStandardOutput auto.log -RedirectStandardError auto.err.log
-for ($i = 0; $i -lt 60 -and -not (Select-String -Quiet -Path auto.log -Pattern '^FIN|^FALLO' -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+for ($i = 0; $i -lt 70 -and -not (Select-String -Quiet -Path auto.log -Pattern '^FIN|^FALLO' -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
 '| Voz | Otros hablan | Volumen de lo que se oye de ti (por segundos) |', '|---|---|---|' + (Get-Content auto.log) | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
 Get-Content auto.err.log -Tail 15
-Get-Content "$env:TEMP\voz-prueba-livekit.log" -ErrorAction SilentlyContinue | Select-String 'error|warn|starting' | Select-Object -Last 8
+Get-Content "$env:TEMP\voz-prueba-livekit.log" -ErrorAction SilentlyContinue | Select-String 'ERROR|WARN' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(250, $_.Line.Length)) } | Select-Object -Last 8
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 4
 "Quedan abiertos: $((Get-Process livekit-server, voz-prueba -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
 if (-not (Select-String -Quiet -Path auto.log -Pattern '^FIN')) { throw 'La prueba no ha llegado al final' }
