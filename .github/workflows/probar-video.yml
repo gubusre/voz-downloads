@@ -1,0 +1,76 @@
+# Prueba los vídeos del chat en Windows: compila la app de una rama de gubusre/Voz, la abre en modo prueba, pega un enlace
+# en el chat y mira que la ventana de Eclipse sale en su hueco, la sigue al moverla, se aparta con un menú y se cierra.
+# Resultado: registro y artefacto "fotos".
+name: probar-video
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Branch or commit of gubusre/Voz', default: main }
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/probar-video.yml', 'video/**']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: aqui, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.ref_name }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+          path: voz
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: voz/client/src-tauri }
+      - name: Eclipse servido en este PC (la Release solo existe cuando se publica versión)
+        shell: bash
+        run: |
+          cd voz/client/src-tauri
+          sed -i 's#https://github.com/gubusre/voz-downloads/releases/download/eclipse/#http://127.0.0.1:8765/#; s#"=https"#"=https,http"#' src/video.rs
+          grep -n '8765\|https,http' src/video.rs
+      - name: Compilar
+        working-directory: voz/client
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund; npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          $w = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows[0]
+          $w.width = 1000; $w.height = 700
+          $w | Add-Member additionalBrowserArgs '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222'
+          @{ app = @{ windows = @($w) } } | ConvertTo-Json -Depth 5 -Compress | Set-Content cfg.json
+          npx tauri build --no-bundle --config cfg.json
+          if ($LASTEXITCODE) { throw 'No compila' }
+          cd src-tauri; cargo test --release; if ($LASTEXITCODE) { throw 'Tests de Rust' }
+      - name: Probar
+        shell: pwsh
+        run: |
+          Copy-Item aqui/video/probar.cjs, aqui/video/ventanas.ps1 voz/client
+          Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', 'voz/client/eclipse'
+          Start-Process voz\client\src-tauri\target\release\voz.exe
+          cd voz/client; node probar.cjs
+          if ($LASTEXITCODE) { throw 'La prueba ha fallado' }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: fotos, path: voz/client/*.png, retention-days: 5, if-no-files-found: ignore }
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gubusre/Voz
+          ref: ${{ inputs.ref || github.ref_name }}
+          token: ${{ secrets.DESCARGAS_TOKEN }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: client/src-tauri }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libxtst-dev libssl-dev
+      - run: mkdir -p client/dist && cd client/src-tauri && cargo test
