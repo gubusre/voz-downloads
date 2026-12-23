@@ -72,4 +72,4 @@ jobs:
       - name: Medir
         working-directory: voz
         shell: powershell
-        run: ../aqui/voz-nativa/medir.ps1
+        run: ../aqui/voz-nativa/voz.ps1 # o medir.ps1: memoria y procesador
