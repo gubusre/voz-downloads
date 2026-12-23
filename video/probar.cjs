@@ -62,7 +62,6 @@ const ok = (what, cond, more) => { console.log(cond ? 'ok    ' : 'FALLO ', what,
   await page.evaluate(() => { window.__eventos.length = 0; });
   await say('https://youtu.be/aqz-KE-bpKQ?t=30');
   await page.click('#messages a[data-video*="youtube"]');
-  await page.waitForSelector('dialog.ask[open]'); await page.click('dialog.ask button.primary');
   const yt = await until(async () => (await events()).find((e) => e.estado === 'reproduciendo' || e.estado === 'fin'), 90);
   await wait(1500); wins('-Foto', '3-youtube');
   ok('YouTube reproduce o explica el error', yt?.estado === 'reproduciendo' || /ERROR:/.test(yt?.mensaje || ''), yt);
