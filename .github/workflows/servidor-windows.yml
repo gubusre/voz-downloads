@@ -130,8 +130,10 @@ jobs:
           icacls . /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null
           [Environment]::SetEnvironmentVariable('VOZ_URL_PUBLICA', 'http://127.0.0.1:8080', 'User')
           $env:VOZ_URL_PUBLICA = 'http://127.0.0.1:8080'
-          # runas /trustlevel: como el usuario normal, sin UAC
-          runas /trustlevel:0x20000 "cmd /c \`"$PWD\Servidor Voz.bat\`""
+          # Como un doble clic del usuario normal, sin admin (con la misma clase que usa servidor.ps1)
+          Add-Type -TypeDefinition ([regex]::Match((Get-Content -Raw servidor.ps1), "(?s)Add-Type -TypeDefinition @'\r?\n(.*?)\r?\n'@").Groups[1].Value)
+          function Abrir($que) { [void][SinAdmin]::Start("$env:WINDIR\System32\cmd.exe", "/c start `"`" `"$que`"", "$PWD", "$PWD\abrir.log", "$PWD\abrir.err.log") }
+          Abrir "$PWD\Servidor Voz.bat"
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
           $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
           function Cond($p, $v) { New-Object System.Windows.Automation.PropertyCondition($p, $v) }
@@ -152,7 +154,7 @@ jobs:
           (Invoke-RestMethod http://127.0.0.1:8080/health).ok
           $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Servidor Voz.lnk'
           if (-not (Test-Path $lnk)) { throw 'No está el icono en el escritorio' }
-          runas /trustlevel:0x20000 "explorer.exe \`"$lnk\`""
+          Abrir $lnk
           Esperar 'Encendido'
           Pulsar 'Apagar'; Esperar 'Apagado'
           $quedan = Get-Process livekit-server, voz-server, caddy -ErrorAction SilentlyContinue
@@ -168,7 +170,7 @@ jobs:
           Esperar 'Falta la dirección del túnel de playit: pulsa Encender y pégala.'; Foto 'fallo'
           (Ventana).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
           Get-Content logs\servidor.anterior.log
-          Remove-Item config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, 'Servidor Voz.lnk', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item abrir*.log, config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, 'Servidor Voz.lnk', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         if: always()
         with:

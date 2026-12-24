@@ -46,9 +46,13 @@ jobs:
 
         $env:VOZ_URL_PUBLICA = ''http://127.0.0.1:8080''
 
-        # runas /trustlevel: como el usuario normal, sin UAC
+        # Como un doble clic del usuario normal, sin admin (con la misma clase que usa servidor.ps1)
 
-        runas /trustlevel:0x20000 "cmd /c \`"$PWD\Servidor Voz.bat\`""
+        Add-Type -TypeDefinition ([regex]::Match((Get-Content -Raw servidor.ps1), "(?s)Add-Type -TypeDefinition @''\r?\n(.*?)\r?\n''@").Groups[1].Value)
+
+        function Abrir($que) { [void][SinAdmin]::Start("$env:WINDIR\System32\cmd.exe", "/c start `"`" `"$que`"", "$PWD", "$PWD\abrir.log", "$PWD\abrir.err.log") }
+
+        Abrir "$PWD\Servidor Voz.bat"
 
         Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 
@@ -90,7 +94,7 @@ jobs:
 
         if (-not (Test-Path $lnk)) { throw ''No está el icono en el escritorio'' }
 
-        runas /trustlevel:0x20000 "explorer.exe \`"$lnk\`""
+        Abrir $lnk
 
         Esperar ''Encendido''
 
@@ -122,10 +126,10 @@ jobs:
 
         Get-Content logs\servidor.anterior.log
 
-        Remove-Item config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, ''Servidor Voz.lnk'', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item abrir*.log, config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, ''Servidor Voz.lnk'', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
 
         '
-    - if: failure()
+    - if: always()
       shell: pwsh
       working-directory: out
       run: 'whoami /groups | Select-String Label
@@ -142,9 +146,11 @@ jobs:
 
         Start-Sleep 10; "directo: $($p.HasExited) $($p.MainWindowTitle)"; Get-Content p.log, p.err
 
-        runas /trustlevel:0x20000 "cmd /c whoami /groups > D:\ra.txt 2>&1"; "runas: $LASTEXITCODE"; Start-Sleep 3; Get-Content D:\ra.txt -ErrorAction Continue | Select-String Label
+        Get-Content abrir*.log
 
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = New-Object System.Drawing.Bitmap 1024, 768; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); New-Item -ItemType Directory -Force ..\fotos | Out-Null; $b.Save("$PWD\..\fotos\pantalla.png")
+
+        Get-ChildItem ..\fotos\*.png | ForEach-Object { "FOTO $($_.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
 
         '
     - uses: actions/upload-artifact@v4
