@@ -22,19 +22,15 @@ jobs:
       shell: bash
       run: 'mkdir -p tmp out
 
-        gh release download -R livekit/livekit --pattern ''*windows_amd64.zip'' -D tmp
+        gh release download -R livekit/livekit --pattern ''*windows_amd64.zip'' -D tmp &
 
-        gh release download -R caddyserver/caddy --pattern ''caddy_*_windows_amd64.zip'' -D tmp
+        gh release download -R caddyserver/caddy --pattern ''caddy_*_windows_amd64.zip'' -D tmp &
 
-        gh release download -R cloudflare/cloudflared --pattern ''cloudflared-windows-amd64.exe'' -O out/cloudflared.exe
-
-        for z in tmp/*.zip; do 7z x -y -bd "$z" -otmp/x > /dev/null; done # unzip ya no viene en el runner de Windows
+        wait; for z in tmp/*.zip; do 7z x -y -bd "$z" -otmp/x > /dev/null; done # unzip ya no viene en el runner de Windows
 
         cp tmp/x/livekit-server.exe out/
 
-        cp tmp/x/caddy.exe out/
-
-        '
+        cp tmp/x/caddy.exe out/'
     - name: Probar la ventanita de encender y apagar (sin permisos de administrador)
       shell: pwsh
       working-directory: out
@@ -58,11 +54,15 @@ jobs:
 
         $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 
+        Add-Type ''using System; using System.Runtime.InteropServices; public static class Msg { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }''
+
         function Cond($p, $v) { New-Object System.Windows.Automation.PropertyCondition($p, $v) }
 
         function Ventana { for ($i = 0; $i -lt 40; $i++) { $w = $A::RootElement.FindFirst($T::Children, (Cond $A::NameProperty ''Servidor Voz'')); if ($w) { return $w }; Start-Sleep 1 }; throw ''No sale la ventanita'' }
 
-        function Pulsar($txt) { $b = (Ventana).FindFirst($T::Descendants, (Cond $A::NameProperty $txt)); if (-not $b) { throw "No hay botón $txt" }; $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+        function Pulsar($txt) { $b = (Ventana).FindFirst($T::Descendants, (Cond $A::NameProperty $txt)); if (-not $b) { throw "No hay botón $txt" }; [void][Msg]::PostMessage($b.Current.NativeWindowHandle, 0xF5, 0, 0) } # BM_CLICK
+
+        function Cerrar { [void][Msg]::PostMessage((Ventana).Current.NativeWindowHandle, 0x10, 0, 0) } # WM_CLOSE
 
         function Textos { (Ventana).FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } }
 
@@ -86,7 +86,7 @@ jobs:
 
         # Cerrar la ventanita no apaga el servidor; al abrirla otra vez (con el icono) sigue diciendo Encendido
 
-        (Ventana).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); Start-Sleep 3
+        Cerrar; Start-Sleep 3
 
         (Invoke-RestMethod http://127.0.0.1:8080/health).ok
 
@@ -122,7 +122,7 @@ jobs:
 
         Esperar ''Falta la dirección del túnel de playit: pulsa Encender y pégala.''; Foto ''fallo''
 
-        (Ventana).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        Cerrar
 
         Get-Content logs\servidor.anterior.log
 
