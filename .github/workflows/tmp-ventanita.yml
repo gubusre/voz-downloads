@@ -1,0 +1,155 @@
+name: tmp-ventanita
+'on':
+  push:
+    branches:
+    - claude/project-thread-jtulht
+jobs:
+  t:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: gubusre/Voz
+        ref: claude/project-thread-jtulht
+        token: ${{ secrets.DESCARGAS_TOKEN }}
+    - shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: New-Item -ItemType Directory -Force out | Out-Null; Copy-Item deploy/windows/* out/; gh release download servidor -R gubusre/voz-downloads --pattern voz-server.exe -D out
+    - name: Descargar LiveKit y Caddy para Windows
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: 'mkdir -p tmp out
+
+        gh release download -R livekit/livekit --pattern ''*windows_amd64.zip'' -D tmp
+
+        gh release download -R caddyserver/caddy --pattern ''caddy_*_windows_amd64.zip'' -D tmp
+
+        gh release download -R cloudflare/cloudflared --pattern ''cloudflared-windows-amd64.exe'' -O out/cloudflared.exe
+
+        for z in tmp/*.zip; do 7z x -y -bd "$z" -otmp/x > /dev/null; done # unzip ya no viene en el runner de Windows
+
+        cp tmp/x/livekit-server.exe out/
+
+        cp tmp/x/caddy.exe out/
+
+        '
+    - name: Probar la ventanita de encender y apagar (sin permisos de administrador)
+      shell: pwsh
+      working-directory: out
+      run: '"LIVEKIT_API_KEY=APItest`nLIVEKIT_API_SECRET=secretsecretsecretsecretsecret`nSESSION_SECRET=c`nTUNEL_VOZ=localhost:7890" | Set-Content config.txt
+
+        icacls . /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null
+
+        [Environment]::SetEnvironmentVariable(''VOZ_URL_PUBLICA'', ''http://127.0.0.1:8080'', ''User'')
+
+        $env:VOZ_URL_PUBLICA = ''http://127.0.0.1:8080''
+
+        # runas /trustlevel: como el usuario normal, sin UAC
+
+        runas /trustlevel:0x20000 "cmd /c \`"$PWD\Servidor Voz.bat\`""
+
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+
+        $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
+
+        function Cond($p, $v) { New-Object System.Windows.Automation.PropertyCondition($p, $v) }
+
+        function Ventana { for ($i = 0; $i -lt 40; $i++) { $w = $A::RootElement.FindFirst($T::Children, (Cond $A::NameProperty ''Servidor Voz'')); if ($w) { return $w }; Start-Sleep 1 }; throw ''No sale la ventanita'' }
+
+        function Pulsar($txt) { $b = (Ventana).FindFirst($T::Descendants, (Cond $A::NameProperty $txt)); if (-not $b) { throw "No hay botón $txt" }; $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+
+        function Textos { (Ventana).FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } }
+
+        function Esperar($txt) { for ($i = 0; $i -lt 90; $i++) { if ((Textos) -contains $txt) { "OK: $txt ($i s)"; return }; Start-Sleep 1 }; Textos; Get-Content logs\servidor.log, datos\fallo.txt -ErrorAction Continue; throw "No sale: $txt" }
+
+        function Foto($n) { $r = (Ventana).Current.BoundingRectangle; $b = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); [System.Drawing.Graphics]::FromImage($b).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save("$PWD\..\fotos\$n.png") }
+
+        New-Item -ItemType Directory -Force ..\fotos | Out-Null
+
+        Esperar ''Apagado''; Foto ''apagado''
+
+        Pulsar ''Encender''; Start-Sleep 2; Foto ''encendiendo''
+
+        Esperar ''Encendido''
+
+        for ($i = 0; $i -lt 20; $i++) { try { (Invoke-RestMethod http://127.0.0.1:8080/health).ok; break } catch { Start-Sleep 1 } }
+
+        if ($i -eq 20) { throw ''Encendido pero no responde'' }
+
+        Foto ''encendido''
+
+        # Cerrar la ventanita no apaga el servidor; al abrirla otra vez (con el icono) sigue diciendo Encendido
+
+        (Ventana).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); Start-Sleep 3
+
+        (Invoke-RestMethod http://127.0.0.1:8080/health).ok
+
+        $lnk = Join-Path ([Environment]::GetFolderPath(''Desktop'')) ''Servidor Voz.lnk''
+
+        if (-not (Test-Path $lnk)) { throw ''No está el icono en el escritorio'' }
+
+        runas /trustlevel:0x20000 "explorer.exe \`"$lnk\`""
+
+        Esperar ''Encendido''
+
+        Pulsar ''Apagar''; Esperar ''Apagado''
+
+        $quedan = Get-Process livekit-server, voz-server, caddy -ErrorAction SilentlyContinue
+
+        if ($quedan) { $quedan; throw ''Apagado, pero quedan programas abiertos'' }
+
+        if (Get-CimInstance Win32_Process -Filter "Name=''powershell.exe''" | Where-Object CommandLine -like ''*servidor.ps1*-Fondo*'') { throw ''Sigue el servidor en segundo plano'' }
+
+        # Encender otra vez y apagar enseguida, a medio arrancar
+
+        Pulsar ''Encender''; Start-Sleep 4; Pulsar ''Apagar''; Esperar ''Apagado''
+
+        if (Get-Process voz-server -ErrorAction SilentlyContinue) { throw ''Ha quedado voz-server abierto'' }
+
+        if (Test-Path (Join-Path ([Environment]::GetFolderPath(''Startup'')) ''Servidor Voz.lnk'')) { throw ''Arranca con Windows sin haberlo elegido'' }
+
+        # Un fallo al arrancar se explica en la ventanita
+
+        (Get-Content config.txt) -replace ''localhost:7890'', ''mal'' | Set-Content config.txt
+
+        Start-Process powershell -ArgumentList ''-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Fondo'' -Wait
+
+        Esperar ''Falta la dirección del túnel de playit: pulsa Encender y pégala.''; Foto ''fallo''
+
+        (Ventana).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+
+        Get-Content logs\servidor.anterior.log
+
+        Remove-Item config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, ''Servidor Voz.lnk'', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
+
+        '
+    - if: failure()
+      shell: pwsh
+      working-directory: out
+      run: 'whoami /groups | Select-String Label
+
+        Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match ''servidor'' } | Format-List ProcessId, SessionId, CommandLine
+
+        Get-Process | Where-Object MainWindowTitle | Format-Table Id, Name, MainWindowTitle
+
+        Get-ChildItem . | Format-Table Name, Length; Get-ChildItem logs, datos -ErrorAction Continue
+
+        Get-Content logs\*.log -ErrorAction Continue
+
+        $p = Start-Process powershell -ArgumentList ''-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Panel'' -PassThru -RedirectStandardOutput p.log -RedirectStandardError p.err
+
+        Start-Sleep 10; "directo: $($p.HasExited) $($p.MainWindowTitle)"; Get-Content p.log, p.err
+
+        runas /trustlevel:0x20000 "cmd /c whoami /groups > D:\ra.txt 2>&1"; "runas: $LASTEXITCODE"; Start-Sleep 3; Get-Content D:\ra.txt -ErrorAction Continue | Select-String Label
+
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = New-Object System.Drawing.Bitmap 1024, 768; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); New-Item -ItemType Directory -Force ..\fotos | Out-Null; $b.Save("$PWD\..\fotos\pantalla.png")
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: fotos-ventanita
+        path: fotos/*.png
+        if-no-files-found: ignore
