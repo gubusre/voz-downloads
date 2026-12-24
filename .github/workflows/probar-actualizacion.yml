@@ -63,9 +63,10 @@ jobs:
           $d = Get-MpComputerStatus -ErrorAction SilentlyContinue
           if ($d.AntivirusEnabled) {
             Update-MpSignature -ErrorAction SilentlyContinue
-            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File (Split-Path $exe) -DisableRemediation | Out-Null
+            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File (Split-Path $exe) -DisableRemediation | Tee-Object -Variable analisis
+            $codigo = $LASTEXITCODE
             $t = Get-MpThreat -ErrorAction SilentlyContinue | Where-Object { $_.Resources -match 'Voz' }
-            $out += "Defender: $(if ($t) { 'LA MARCA: ' + ($t.ThreatName -join ', ') } else { 'no la marca' })"
+            $out += "Defender: $(if ($t) { 'LA MARCA: ' + ($t.ThreatName -join ', ') } elseif ($codigo) { "el análisis ha terminado con código $codigo" } else { 'no la marca' })"
           } else { $out += 'Defender: apagado en esta máquina de GitHub (no se puede comprobar aquí)' }
           $out -join "`n`n" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           $esperada = (Get-Content client/src-tauri/tauri.conf.json | ConvertFrom-Json).version
