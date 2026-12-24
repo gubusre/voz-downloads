@@ -60,14 +60,19 @@ jobs:
           $out += "Arranca y sigue abierta 20 s: $(if ($vivo) { 'sí' } else { "NO (código $($p.ExitCode))" })"
           Stop-Process $p -Force -ErrorAction SilentlyContinue
           # Windows Defender: definiciones al día y análisis de la carpeta instalada
+          Start-Service WinDefend -ErrorAction SilentlyContinue
           $d = Get-MpComputerStatus -ErrorAction SilentlyContinue
           if ($d.AntivirusEnabled) {
             Update-MpSignature -ErrorAction SilentlyContinue
             & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File (Split-Path $exe) -DisableRemediation | Tee-Object -Variable analisis
             $codigo = $LASTEXITCODE
+            # 0x800106ba: el servicio de Defender no está en marcha; es de la máquina de GitHub, no de la app
+            $parado = "$analisis" -match '0x800106ba'
             $t = Get-MpThreat -ErrorAction SilentlyContinue | Where-Object { $_.Resources -match 'Voz' }
-            $out += "Defender: $(if ($t) { 'LA MARCA: ' + ($t.ThreatName -join ', ') } elseif ($codigo) { "el análisis ha terminado con código $codigo" } else { 'no la marca' })"
+            $out += "Defender: $(if ($t) { 'LA MARCA: ' + ($t.ThreatName -join ', ') } elseif ($parado) { 'su servicio está parado en esta máquina de GitHub (no se ha podido comprobar)' } elseif ($codigo) { "el análisis ha terminado con código $codigo" } else { 'no la marca' })"
           } else { $out += 'Defender: apagado en esta máquina de GitHub (no se puede comprobar aquí)' }
           $out -join "`n`n" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           $esperada = (Get-Content client/src-tauri/tauri.conf.json | ConvertFrom-Json).version
           if (-not $vivo -or $v -notlike "$esperada*") { throw 'La actualización no ha funcionado' }
+          if ($t -or ($codigo -and -not $parado)) { throw 'Defender marca la app o el análisis ha fallado' }
+          exit 0
