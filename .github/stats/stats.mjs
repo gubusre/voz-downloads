@@ -19,6 +19,8 @@ const worlds = fs.readFileSync(new URL('worlds.txt', import.meta.url), 'utf8').s
 const tibiaDay = (ms) => new Date(Date.parse(new Date(ms).toLocaleString('en-US', { timeZone: 'Europe/Berlin' })) - 10 * 36e5).toLocaleDateString('sv-SE');
 const today = tibiaDay(Date.now());
 const dayMinus = (n) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+const sinceMonday = (new Date(today).getUTCDay() + 6) % 7; // días desde el lunes de esta semana
+const week = dayMinus(sinceMonday + 7); // lunes de la última semana entera (para el resumen semanal)
 
 async function get(route) {
   for (let i = 0; ; i++) {
@@ -100,17 +102,28 @@ for (const w of worlds) {
     }
     return [null, 0];
   };
+  // Última semana entera, de lunes a domingo: de cómo acabó el domingo de antes a cómo acabó el último: [exp, boss points, aproximada]
+  const weekDays = sorted.filter((d) => d >= dayMinus(sinceMonday + 8) && d < dayMinus(sinceMonday));
+  const inWeek = (name) => {
+    const seen = weekDays.filter((d) => days[d][name]).map((d) => days[d][name]);
+    if (seen.length < 2) return [null, null, 0];
+    const up = (k) => { const v = seen.filter((x) => x[k] != null); return v.length > 1 ? v.at(-1)[k] - v[0][k] : null; };
+    const exp = seen[0][0] != null && seen.at(-1)[0] != null ? up(0) : null;
+    const a = seen[0][2], b = seen.at(-1)[2];
+    return [exp ?? (a != null && b != null ? expAt(b) - expAt(a) : null), up(1), exp == null ? 1 : 0];
+  };
   // Un archivo por guild (la app solo baja el de la suya): worlds/<Mundo>/<Guild>.json con players:
-  // [nombre, nivel, vocación, exp, exp hoy, 7 días, 30 días, boss points, hoy, 7 días, 30 días, 1 si la exp es aproximada]
+  // [nombre, nivel, vocación, exp, exp hoy, 7 días, 30 días, boss points, hoy, 7 días, 30 días, 1 si la exp es aproximada,
+  //  exp de la última semana entera, boss points de esa semana, 1 si esa exp es aproximada]
   const byGuild = {};
   for (const [n, [l, v, g, e, b]] of now) {
     if (!g) continue; // sin guild no le busca nadie
     const ex = [1, 7, 30].map((d) => since(n, 0, d)); const bs = [1, 7, 30].map((d) => since(n, 1, d)[0]);
-    (byGuild[g] ||= []).push([n, l, v, e, ...ex.map((x) => x[0]), b, ...bs, ex.some((x) => x[1]) ? 1 : 0]);
+    (byGuild[g] ||= []).push([n, l, v, e, ...ex.map((x) => x[0]), b, ...bs, ex.some((x) => x[1]) ? 1 : 0, ...inWeek(n)]);
   }
   const out = path.join(dir, 'worlds', w);
   fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
-  const info = { updated: new Date().toISOString(), day: today, since: sorted[0], age: { experience: exp.age, bosspoints: bp.age } };
+  const info = { updated: new Date().toISOString(), day: today, week, since: sorted[0], age: { experience: exp.age, bosspoints: bp.age } };
   for (const [g, players] of Object.entries(byGuild)) fs.writeFileSync(path.join(out, `${g}.json`), JSON.stringify({ ...info, guild: g, players }));
 }
 console.log(`${worlds.length} worlds (${today}). Failed: ${failed.join(', ') || 'none'}`);
