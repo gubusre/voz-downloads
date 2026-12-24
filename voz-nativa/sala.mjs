@@ -6,3 +6,4 @@ const gente = await rooms.listParticipants(canal).catch(() => []);
 if (orden === 'gente') console.log(gente.map((p) => p.identity).join(' '));
 if (orden === 'mic') { const t = gente.find((p) => p.identity === 'jefe')?.tracks[0]; console.log(!t ? 'sin micro' : t.muted ? 'silenciado' : 'abierto'); }
 if (orden === 'poke') await rooms.sendData(canal, new TextEncoder().encode(JSON.stringify({ type: 'poke', from: 'prueba1', message: 'hola' })), DataPacket_Kind.RELIABLE, { topic: 'voz' });
+if (orden === 'echar') await rooms.removeParticipant(canal, 'jefe');

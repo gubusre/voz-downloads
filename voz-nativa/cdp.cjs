@@ -5,7 +5,7 @@ const { chromium } = require('playwright-core');
   const p = b.contexts()[0].pages()[0];
   if (process.argv[2] === 'entrar') {
     // PTT con Ctrl derecho y el resto como viene de fábrica (con la reducción de ruido fuerte)
-    await p.evaluate((rustVoice) => { localStorage.settings = JSON.stringify({ setup: true, rustVoice }); localStorage.huntsAsked = 'true'; }, process.argv[3] === 'rust');
+    await p.evaluate((rustVoice) => { localStorage.settings = JSON.stringify({ setup: true, rustVoice, leadKey: 'F8' }); localStorage.huntsAsked = 'true'; }, process.argv[3] === 'rust');
     await p.reload(); await p.waitForTimeout(2000);
     await p.click('#creatorLogin');
     await p.fill('dialog.ask input[name=password]', 'creador-pruebas-1234567890');
@@ -29,6 +29,13 @@ const { chromium } = require('playwright-core');
       await inv('voz_sound', { notes: null }); r.sirena = await mide(); await espera(4000);
       await pon({ deaf: true }); r.sordo = await mide();
       return r;
+    })));
+  } else if (process.argv[2] === 'leaders') { console.log(await p.innerText('#leads'));
+  } else if (process.argv[2] === 'volumenleaders') {
+    console.log(JSON.stringify(await p.evaluate(async () => {
+      const inv = window.__TAURI__.core.invoke, espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const mide = async (conf) => { await inv('voz_set', { conf: { kbps: 24, lead: true, ...conf } }); await espera(1000); let s = 0; for (let i = 0; i < 80; i++) { s += 10 ** (await inv('voz_level') / 10); await espera(50); } return Math.round(10 * Math.log10(s / 80)); };
+      return { normal: await mide({}), cero: await mide({ volumes: { prueba1: 0 } }), sordo: await mide({ deaf: true }) };
     })));
   } else if (process.argv[2] === 'ajuste') { // ajuste modo vad | ajuste rust no
     await p.click('#btnSettings'); await p.waitForTimeout(1000);

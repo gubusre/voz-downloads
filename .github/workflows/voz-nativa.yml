@@ -56,7 +56,7 @@ jobs:
         working-directory: voz
         shell: pwsh
         run: |
-          Copy-Item ../aqui/voz-nativa/tokens.mjs, ../aqui/voz-nativa/sala.mjs server/; Copy-Item ../aqui/voz-nativa/cdp.cjs client/
+          Copy-Item ../aqui/voz-nativa/tokens.mjs, ../aqui/voz-nativa/sala.mjs, ../aqui/voz-nativa/oido.mjs server/; Copy-Item ../aqui/voz-nativa/cdp.cjs client/
           Push-Location server; npm ci --no-audit --no-fund; Pop-Location
           Push-Location client
           npm ci --no-audit --no-fund; npm install --no-save --no-audit --no-fund playwright-core@1.49.1
@@ -82,7 +82,7 @@ jobs:
       - name: Medir
         working-directory: voz
         shell: powershell
-        run: ../aqui/voz-nativa/app.ps1
+        run: ../aqui/voz-nativa/lider.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: medidas, path: voz/medir/*.png, retention-days: 5 }
