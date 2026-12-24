@@ -31,10 +31,9 @@ jobs:
         working-directory: client
       - name: Compilar el instalador nuevo
         working-directory: client
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.VOZ_ACTUALIZATION }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-        run: npx tauri build --bundles nsis
+        # Sin firmar: el instalador se abre a mano, así que esta prueba no necesita la clave de actualizaciones
+        shell: bash
+        run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - name: Instalar la publicada y actualizar encima
         shell: pwsh
         env:
