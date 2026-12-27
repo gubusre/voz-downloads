@@ -4,80 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voz – Download</title>
-<style>
-  /* Estilo propio parecido a una web de juego medieval (madera, pergamino y dorado), sin imágenes */
-  body { margin: 0; font: 13px/1.5 Verdana, Tahoma, sans-serif; color: #2b1d0e; background: #120d08 radial-gradient(ellipse at top, #3a2a18, #120d08 70%) fixed; }
-  main { max-width: 640px; margin: 0 auto; padding: 32px 12px 48px; }
-  h1 { margin: 0; text-align: center; font: bold 44px Georgia, 'Times New Roman', serif; color: #f2c75c; text-shadow: 0 2px 0 #000, 0 0 12px #a8741a; letter-spacing: 2px; }
-  .tag { text-align: center; color: #d8c49a; margin-bottom: 24px; }
-  .box { margin: 0 0 16px; border: 1px solid #000; outline: 2px solid #7a5a2c; background: #f1e0c6; box-shadow: 0 4px 12px #000a; }
-  .box h2 { margin: 0; padding: 5px 10px; font-size: 13px; color: #f2e6cc; background: linear-gradient(#6b4a2b, #4a3019); border-bottom: 1px solid #000; }
-  .in { padding: 12px 14px; }
-  .os { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #c9b08a; }
-  .os:last-child { border-bottom: 0; }
-  .os b { font-size: 15px; }
-  .os small { grid-column: 1; color: #6b5537; }
-  .btn { grid-row: span 2; display: inline-block; padding: 8px 16px; border: 1px solid #000; border-radius: 3px; color: #fff3d6; font-weight: bold; text-decoration: none; text-align: center;
-    background: linear-gradient(#c8862e, #8a5216); box-shadow: inset 0 1px 0 #f0c070, 0 1px 2px #0008; white-space: nowrap; }
-  .btn:hover { background: linear-gradient(#dc9a3e, #9c6020); }
-  .btn.alt { background: linear-gradient(#8b7b62, #5c4f3d); box-shadow: inset 0 1px 0 #b9a888, 0 1px 2px #0008; }
-  .here { background: #fff3dc; margin: 0 -14px; padding: 10px 14px; }
-  ol { margin: 6px 0; padding-left: 22px; }
-  .small { color: #d8c49a; text-align: center; font-size: 11px; }
-  a { color: #7a3b0c; }
-  .small a { color: #f2c75c; }
-  .os small a { color: #a3360c; font-weight: bold; }
-</style>
+<!-- La descarga está ahora en la web de Tibia Logs. Esta página se queda para que no se rompan los enlaces ya repartidos. -->
+<meta http-equiv="refresh" content="0; url=https://gubusre.github.io/tibia-logs/download/">
+<link rel="canonical" href="https://gubusre.github.io/tibia-logs/download/">
+<style>body { font: 15px/1.5 Verdana, sans-serif; background: #120d08; color: #d8c49a; text-align: center; padding: 48px 12px; } a { color: #f2c75c; }</style>
 </head>
 <body>
-<main>
-  <h1>Voz</h1>
-  <div class="tag">Light voice chat for the team</div>
-
-  <div class="box">
-    <h2>Download</h2>
-    <div class="in">
-      <div class="os" data-os="win"><b>Windows</b><a class="btn" data-ext="-setup.exe" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Windows 10 / 11 · 64-bit · <a href="#warn">⚠ Windows may warn you: it is safe, see how</a></small></div>
-      <div class="os" data-os="mac"><b>macOS</b><a class="btn" data-ext=".dmg" href="https://github.com/gubusre/voz-downloads/releases/latest">Download</a><small>Apple Silicon (M1 or newer)</small></div>
-      <div class="os" data-os="linux"><b>Linux</b><a class="btn" data-ext=".AppImage" href="https://github.com/gubusre/voz-downloads/releases/latest">AppImage</a><small>Most distributions · <a data-ext=".deb" href="https://github.com/gubusre/voz-downloads/releases/latest">.deb (Ubuntu, Debian)</a></small></div>
-      <p id="ver" style="margin: 8px 0 0; color: #6b5537">Already installed? The app updates itself.</p>
-    </div>
-  </div>
-
-  <div class="box" id="warn">
-    <h2>Windows warns about the app?</h2>
-    <div class="in">
-      The app is not signed (signing costs money), so Windows can be careful with it. It is a false alarm.
-      <ol>
-        <li><b>The browser says it "is not commonly downloaded"</b>: in Edge click <i>…</i> → <i>Keep</i> → <i>Show more</i> → <i>Keep anyway</i>. In Chrome click <i>Keep</i>.</li>
-        <li><b>"Windows protected your PC"</b>: click <i>More info</i> → <i>Run anyway</i>.</li>
-        <li><b>Defender deletes it</b> (for example "Bearfoos"): open <i>Windows Security</i> → <i>Virus &amp; threat protection</i> → <i>Protection history</i>, click the Voz item → <i>Actions</i> → <i>Allow on device</i>. Then download it again from this page.</li>
-      </ol>
-    </div>
-  </div>
-
-  <div class="box">
-    <h2>macOS says it cannot be opened?</h2>
-    <div class="in">Right-click the app → <i>Open</i> → <i>Open</i>. Only the first time.</div>
-  </div>
-
-  <p class="small"><a href="https://github.com/gubusre/voz-downloads/releases">Older versions</a></p>
-  <p class="small">© 2026 Guillem Busquets. All rights reserved.</p>
-</main>
-<script>
-  // Cada botón apunta al archivo de la última versión (si GitHub no responde, a la página de Releases).
-  // El sistema de quien entra sale resaltado.
-  const os = /Mac/.test(navigator.platform) ? 'mac' : /Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent) ? 'linux' : 'win';
-  document.querySelector(`[data-os="${os}"]`).classList.add('here');
-  fetch('https://api.github.com/repos/gubusre/voz-downloads/releases/latest').then((r) => r.json())
-    .then((r) => {
-      for (const a of document.querySelectorAll('[data-ext]')) {
-        const f = r.assets.find((x) => x.name.endsWith(a.dataset.ext));
-        if (f) { a.href = f.browser_download_url; a.title = `${f.name} · ${Math.round(f.size / 1e6)} MB`; }
-      }
-      document.getElementById('ver').textContent = `Version ${r.tag_name.slice(1)}. Already installed? The app updates itself.`;
-    })
-    .catch(() => {});
-</script>
+<p>The Voz download has moved: <a href="https://gubusre.github.io/tibia-logs/download/">open the new page</a>.</p>
+<p><small>Not working? <a href="https://github.com/gubusre/voz-downloads/releases/latest">Download it from GitHub</a>.</small></p>
 </body>
 </html>
