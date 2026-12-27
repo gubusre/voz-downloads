@@ -90,14 +90,11 @@ jobs:
           '@
           foreach ($n in 'voz-server', 'livekit-server', 'caddy') { $e = [Elev]::Of((Get-Process $n)[0]); "$n admin: $e"; if ($e) { throw "$n corre como administrador" } }
           # Solo un servidor a la vez: un segundo servidor.ps1 se cierra sin tocar el primero
-          $p2 = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Tunel' -PassThru -RedirectStandardOutput ps2.log
+          $p2 = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Fondo' -PassThru -RedirectStandardOutput ps2.log
           if (-not $p2.WaitForExit(40000)) { throw 'El segundo servidor.ps1 no se ha cerrado' }
           Get-Content ps2.log
           (Invoke-RestMethod http://127.0.0.1:8080/health).ok
-          # Arranque automático al entrar en Windows y vigilancia de los túneles
-          Get-ScheduledTask 'Servidor Voz' | Select-Object TaskName, State
-          Get-Content datos\tuneles.json
-          Unregister-ScheduledTask -TaskName 'Servidor Voz' -Confirm:$false
+          Get-Content datos\tuneles.json # vigilancia de los túneles
           # Si voz-server se cierra (o se reinicia desde la app), servidor.ps1 lo vuelve a arrancar
           Get-Process voz-server | Stop-Process -Force
           Start-Sleep 15
@@ -116,6 +113,7 @@ jobs:
             Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|voz-server|livekit|caddy' } | Format-Table ProcessId, ParentProcessId, CommandLine -AutoSize -Wrap
             throw 'Después de actualizar no responde'
           }
+          Get-Content logs\servidor.log
           Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*servidor.ps1*' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           Stop-Process -Id $ps.Id -Force -ErrorAction SilentlyContinue
           Get-Process livekit-server, voz-server, caddy, cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -124,6 +122,63 @@ jobs:
           Move-Item -Force voz-server.anterior.exe voz-server.exe
           if (Test-Path servidor.anterior.ps1) { Move-Item -Force servidor.anterior.ps1 servidor.ps1 }
           Remove-Item config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, logs, datos, caddy-data, ps*.log -Recurse -Force -ErrorAction SilentlyContinue
+      - name: Probar la ventanita de encender y apagar (sin permisos de administrador)
+        shell: pwsh
+        working-directory: out
+        run: |
+          "LIVEKIT_API_KEY=APItest`nLIVEKIT_API_SECRET=secretsecretsecretsecretsecret`nSESSION_SECRET=c`nTUNEL_VOZ=localhost:7890" | Set-Content config.txt
+          icacls . /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null
+          [Environment]::SetEnvironmentVariable('VOZ_URL_PUBLICA', 'http://127.0.0.1:8080', 'User')
+          $env:VOZ_URL_PUBLICA = 'http://127.0.0.1:8080'
+          # Como un doble clic del usuario normal, sin admin (con la misma clase que usa servidor.ps1)
+          Add-Type -TypeDefinition ([regex]::Match((Get-Content -Raw servidor.ps1), "(?s)Add-Type -TypeDefinition @'\r?\n(.*?)\r?\n'@").Groups[1].Value)
+          function Abrir($que) { [void][SinAdmin]::Start("$env:WINDIR\System32\cmd.exe", "/c start `"`" `"$que`"", "$PWD", "$PWD\abrir.log", "$PWD\abrir.err.log") }
+          Abrir "$PWD\Servidor Voz.bat"
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class Msg { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
+          function Cond($p, $v) { New-Object System.Windows.Automation.PropertyCondition($p, $v) }
+          function Ventana { for ($i = 0; $i -lt 40; $i++) { $w = $A::RootElement.FindFirst($T::Children, (Cond $A::NameProperty 'Servidor Voz')); if ($w) { return $w }; Start-Sleep 1 }; throw 'No sale la ventanita' }
+          function Pulsar($txt) { $b = (Ventana).FindFirst($T::Descendants, (Cond $A::NameProperty $txt)); if (-not $b) { throw "No hay botón $txt" }; [void][Msg]::PostMessage($b.Current.NativeWindowHandle, 0xF5, 0, 0) } # BM_CLICK
+          function Cerrar { [void][Msg]::PostMessage((Ventana).Current.NativeWindowHandle, 0x10, 0, 0) } # WM_CLOSE
+          function Textos { (Ventana).FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } }
+          function Esperar($txt) { for ($i = 0; $i -lt 90; $i++) { if ((Textos) -contains $txt) { "OK: $txt ($i s)"; return }; Start-Sleep 1 }; Textos; Get-Content logs\servidor.log, datos\fallo.txt -ErrorAction Continue; throw "No sale: $txt" }
+          function Foto($n) { $r = (Ventana).Current.BoundingRectangle; $b = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); [System.Drawing.Graphics]::FromImage($b).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save("$PWD\..\fotos\$n.png") }
+          New-Item -ItemType Directory -Force ..\fotos | Out-Null
+          Esperar 'Apagado'; Foto 'apagado'
+          Pulsar 'Encender'; Start-Sleep 2; Foto 'encendiendo'
+          Esperar 'Encendido'
+          for ($i = 0; $i -lt 20; $i++) { try { (Invoke-RestMethod http://127.0.0.1:8080/health).ok; break } catch { Start-Sleep 1 } }
+          if ($i -eq 20) { throw 'Encendido pero no responde' }
+          Foto 'encendido'
+          # Cerrar la ventanita no apaga el servidor; al abrirla otra vez (con el icono) sigue diciendo Encendido
+          Cerrar; Start-Sleep 3
+          (Invoke-RestMethod http://127.0.0.1:8080/health).ok
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Servidor Voz.lnk'
+          if (-not (Test-Path $lnk)) { throw 'No está el icono en el escritorio' }
+          Abrir $lnk
+          Esperar 'Encendido'
+          Pulsar 'Apagar'; Esperar 'Apagado'
+          $quedan = Get-Process livekit-server, voz-server, caddy -ErrorAction SilentlyContinue
+          if ($quedan) { $quedan; throw 'Apagado, pero quedan programas abiertos' }
+          if (Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*servidor.ps1*-Fondo*') { throw 'Sigue el servidor en segundo plano' }
+          # Encender otra vez y apagar enseguida, a medio arrancar
+          Pulsar 'Encender'; Start-Sleep 4; Pulsar 'Apagar'; Esperar 'Apagado'
+          if (Get-Process voz-server -ErrorAction SilentlyContinue) { throw 'Ha quedado voz-server abierto' }
+          if (Test-Path (Join-Path ([Environment]::GetFolderPath('Startup')) 'Servidor Voz.lnk')) { throw 'Arranca con Windows sin haberlo elegido' }
+          # Un fallo al arrancar se explica en la ventanita
+          (Get-Content config.txt) -replace 'localhost:7890', 'mal' | Set-Content config.txt
+          Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File servidor.ps1 -Fondo' -Wait
+          Esperar 'Falta la dirección del túnel de playit: pulsa Encender y pégala.'; Foto 'fallo'
+          Cerrar
+          Get-Content logs\servidor.anterior.log
+          Remove-Item abrir*.log, config.txt, livekit.yaml, Caddyfile, DATOS-SERVIDOR.txt, CLAVE-CREADOR.txt, 'Servidor Voz.lnk', logs, datos, caddy-data -Recurse -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-ventanita
+          path: fotos/*.png
+          if-no-files-found: ignore
       - name: Publicar para "Update server" (solo main)
         if: (inputs.ref || github.event.client_payload.ref || 'main') == 'main'
         env:
